@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Psychometrics Learning Lab</title>
+<meta name="description" content="Laboratorium interaktif untuk mempelajari psikometrika melalui simulasi: IRT, reliability, factor analysis, DIF, validity, dan scale development.">
+<meta name="author" content="Hanif Akhtar">
+<meta name="theme-color" content="#2F6690">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="css/style.css">
+<script>try { if (localStorage.getItem("psylab-theme") === "dark") document.documentElement.setAttribute("data-theme", "dark"); } catch (e) {}</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#" data-go="home" aria-label="Beranda Psychometrics Learning Lab">
+      <img src="assets/logo.svg" alt="">
+      <span><span class="brand-name">Psychometrics Learning Lab</span><br><span class="brand-sub">Belajar psikometrika lewat simulasi</span></span>
+    </a>
+    <nav class="nav" id="nav">
+      <button data-page="home" class="active">Beranda</button>
+      <button data-page="irt">IRT Playground</button>
+      <button data-page="rel">Reliability</button>
+      <button data-page="fa">Factor Analysis</button>
+      <button data-page="dif">DIF</button>
+      <button data-page="val">Validity</button>
+      <button data-page="sc">Scale Development</button>
+    </nav>
+    <button class="icon-btn" id="theme_btn" type="button" title="Ganti tema terang/gelap" aria-label="Ganti tema"></button>
+  </div>
+</header>
+
+<main>
+<!-- ============================ BERANDA ============================ -->
+<section class="page active" id="page-home">
+  <div class="home-hero">
+    <svg class="deco" viewBox="0 0 520 300" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="3">
+      <path d="M0 260 C 140 260 170 210 230 150 C 290 90 320 40 520 40"/><path d="M0 280 C 180 280 220 230 280 170 C 340 110 370 70 520 70" opacity=".6"/>
+      <path d="M0 230 C 110 230 140 170 190 120 C 240 70 280 20 520 15" opacity=".4"/></g>
+      <circle cx="230" cy="150" r="9" fill="#fff"/></svg>
+    <span class="eyebrow">Laboratorium psikometrika interaktif</span>
+    <h1>Ubah parameter, lihat akibatnya, pahami konsepnya.</h1>
+    <p>Setiap modul mengajak Anda menggeser parameter, mengamati konsekuensinya pada hasil pengukuran, lalu menghubungkan konsep matematisnya dengan interpretasi psikometrik. Setiap modul juga menyertakan syntax R dengan seed yang sama, sehingga angka di layar dapat dijalankan ulang di R.</p>
+    <div class="hero-actions">
+      <button class="btn-hero" data-go="irt">Mulai dari IRT Playground</button>
+      <a class="btn-hero ghost" href="#cara-memakai">Cara memakai</a>
+    </div>
+    <div class="hero-stats">
+      <div><strong>6</strong>modul simulasi</div>
+      <div><strong>Syntax R</strong>di setiap modul</div>
+      <div><strong>CSV &amp; PNG</strong>untuk tugas mahasiswa</div>
+    </div>
+  </div>
+
+  <div class="section-title"><h2>Modul</h2><span>Pilih modul untuk mulai bereksperimen</span></div>
+  <div class="module-grid">
+    <button class="module-card" data-go="irt"><div class="module-icon" data-icon="irt"></div><h3>IRT Playground</h3>
+      <p>Hubungan latent trait, parameter item, peluang respons, item information, test information, dan standard error pada model Rasch, 2PL, 3PL, 4PL, RSM, PCM, dan GRM. Kini sampai 20 item.</p><span class="go">Buka modul →</span></button>
+    <button class="module-card" data-go="rel"><div class="module-icon" data-icon="rel"></div><h3>Reliability Explorer</h3>
+      <p>Cronbach's alpha dengan interval Feldt, McDonald's omega, mean inter-item correlation, SEM, serta efek panjang tes dan kesalahan scoring.</p><span class="go">Buka modul →</span></button>
+    <button class="module-card" data-go="fa"><div class="module-icon" data-icon="fa"></div><h3>Factor Analysis Lab</h3>
+      <p>Latent structure lewat factor loading, cross-loading, korelasi antar-faktor, communality, scree plot, dan parallel analysis.</p><span class="go">Buka modul →</span></button>
+    <button class="module-card" data-go="dif"><div class="module-icon" data-icon="dif"></div><h3>DIF Explorer</h3>
+      <p>Apakah item berfungsi berbeda antar-group pada level kemampuan yang sama. Matching dengan true theta, skor total, atau rest score; Mantel-Haenszel dan klasifikasi ETS.</p><span class="go">Buka modul →</span></button>
+    <button class="module-card" data-go="val"><div class="module-icon" data-icon="val"></div><h3>Validity Lab</h3>
+      <p>Batas yang reliability berikan pada validity: attenuation karena error pengukuran, range restriction karena seleksi, dan koreksi untuk keduanya.</p><span class="go">Buka modul →</span></button>
+    <button class="module-card" data-go="sc"><div class="module-icon" data-icon="sc"></div><h3>Scale Development Lab</h3>
+      <p>Review item secara statistik: corrected item-total correlation, alpha if deleted, omega, dan konsekuensi penghapusan item satu per satu.</p><span class="go">Buka modul →</span></button>
+    <a class="module-card external" id="cat_lab_card" target="_blank" rel="noopener"><div class="module-icon" data-icon="cat"></div><h3>CAT Teaching &amp; Simulation Lab</h3>
+      <p>Lanjutkan dari IRT ke Computerized Adaptive Testing: pemilihan item, estimasi θ, stopping rule, item exposure, dan simulasi Monte Carlo.</p><span class="go">Buka aplikasi ↗</span></a>
+  </div>
+
+  <div class="section-title" id="cara-memakai"><h2>Cara memakai</h2><span>Berlaku untuk semua modul</span></div>
+  <div class="guide-grid">
+    <div class="guide-card"><h3>Alur yang disarankan</h3>
+      <ol>
+        <li><strong>Tetapkan dugaan.</strong> Sebelum menggeser slider, putuskan dulu apa yang Anda perkirakan akan terjadi.</li>
+        <li><strong>Ubah satu parameter.</strong> Mengubah dua sekaligus membuat penyebab dan akibat sulit dipisahkan.</li>
+        <li><strong>Baca tab Interpretasi.</strong> Bagian ini membacakan angka yang sedang tampil, bukan teks umum.</li>
+        <li><strong>Buka tab Syntax R.</strong> Salin kodenya, unduh datanya, lalu jalankan sendiri di R untuk memastikan angkanya sama.</li>
+      </ol></div>
+    <div class="guide-card"><h3>Membagikan setelan ke kelas</h3>
+      <p>Setiap modul memiliki tombol <strong>Salin tautan</strong> di kanan atas. Tautan tersebut memuat seluruh setelan beserta seed, sehingga mahasiswa yang membukanya melihat angka yang persis sama. Cocok untuk tugas seperti <em>"buka tautan ini, lalu jelaskan mengapa omega jauh di bawah alpha"</em>.</p>
+      <p>Setiap grafik dapat diunduh sebagai PNG dan setiap tabel atau dataset sebagai CSV.</p></div>
+    <div class="guide-card"><h3>Catatan untuk semua modul</h3>
+      <ul>
+        <li>Data disimulasikan, sehingga hubungan yang sebenarnya diketahui. Ini keunggulan untuk belajar, sekaligus alasan hasilnya selalu lebih rapi daripada data nyata.</li>
+        <li>Setiap p-value dipengaruhi ukuran sampel. Perhatikan juga besar efeknya, bukan hanya apakah p kecil.</li>
+        <li>Cutoff apa pun di aplikasi ini adalah penyaring awal. Keputusan akhir selalu memerlukan pertimbangan isi dan tujuan pengukuran.</li>
+      </ul></div>
+  </div>
+</section>
+
+<!-- ============================ IRT ============================ -->
+<section class="page" id="page-irt">
+  <div class="module-head">
+    <div class="t"><div class="module-icon" data-icon="irt"></div><div><h1>IRT Playground</h1>
+      <p>Hubungan antara latent trait, parameter item, peluang respons, information, dan standard error.</p></div></div>
+    <div class="head-actions"><a class="btn" id="irt_cat_link" target="_blank" rel="noopener">Lanjut ke CAT Lab ↗</a><button class="btn btn-primary" data-share="irt">Salin tautan</button></div>
+  </div>
+  <div class="layout">
+    <aside class="sidebar">
+      <details class="help"><summary>Apa yang dipelajari modul ini?</summary><div class="body">
+        <p>Item Response Theory memodelkan hubungan antara latent trait peserta dan respons item. Berbeda dari pendekatan yang hanya melihat skor total, IRT memberi parameter pada item, sehingga terlihat item mana yang mudah atau sulit, tajam membedakan peserta, dan informatif pada bagian tertentu skala θ.</p>
+        <p><strong>Theta (θ).</strong> Posisi peserta pada latent trait. Nol biasanya merepresentasikan pusat skala.</p>
+        <p><strong>a, b, c, d.</strong> a = discrimination, b = lokasi/difficulty, c = lower asymptote, d = upper asymptote. Pada model politomus, step atau threshold menentukan transisi antar-kategori.</p>
+        <p><strong>Test information dan SE.</strong> Test information menjumlahkan information seluruh item; SE(θ) ≈ 1/√I(θ), sehingga information yang lebih tinggi berarti SE lebih kecil. Tambah jumlah item untuk melihat SE turun ke tingkat yang realistis.</p>
+      </div></details>
+      <div class="panel accent"><h3>Theta peserta</h3>
+        <div class="field"><label for="irt_theta">θ <span class="val" data-val="irt_theta"></span></label><input type="range" id="irt_theta" min="-4" max="4" step="0.1" value="0"></div>
+      </div>
+      <div class="panel"><h3>Model dan tes</h3>
+        <div class="field"><label for="irt_model">Model IRT</label>
+          <select id="irt_model"><option>Rasch</option><option selected>2PL</option><option>3PL</option><option>4PL</option><option>RSM</option><option>PCM</option><option>GRM</option></select>
+          <div class="hint" id="irt_model_note"></div></div>
+        <div class="field"><label for="irt_preset">Contoh tes</label>
+          <div class="seed-row"><select id="irt_preset">
+            <option value="three">3 item (b = −1, 0, 1)</option>
+            <option value="spread20">Tes 20 item, b tersebar −2 s.d. 2</option>
+            <option value="center20">Tes 20 item, b terpusat di sekitar 0</option>
+            <option value="hard10">Tes 10 item sulit (b 0,5 s.d. 2,5)</option>
+          </select><button class="btn" id="irt_apply_preset" type="button">Pakai</button></div>
+          <div class="hint">Mengganti jumlah item dan parameter seluruh item.</div></div>
+        <div class="field"><label for="irt_n_items">Jumlah item <span class="val" data-val="irt_n_items"></span></label><input type="range" id="irt_n_items" min="1" max="20" step="1" value="3"></div>
+        <div class="field" data-cond="poly"><label for="irt_ncat">Jumlah kategori respons <span class="val" data-val="irt_ncat"></span></label><input type="range" id="irt_ncat" min="3" max="6" step="1" value="4"></div>
+        <div class="field" data-cond="rsm"><label for="irt_common_steps">Common step deviations</label><input type="text" id="irt_common_steps" value="-1, 0, 1">
+          <div class="hint">Masukkan K−1 angka. Nilai dicenter agar rata-ratanya 0 dan dipakai sama untuk semua item.</div></div>
+      </div>
+      <div class="panel"><h3>Parameter item</h3>
+        <div id="irt_items"></div>
+        <div id="irt_warn"></div>
+      </div>
+    </aside>
+    <div>
+      <div class="metrics" id="irt_metrics"></div>
+      <div class="tabs" data-tabs="irt">
+        <button data-tab="curves" class="active">Kurva respons</button><button data-tab="iif">Item information</button>
+        <button data-tab="tif">Test information &amp; SE</button><button data-tab="tcc">Test characteristic curve</button>
+        <button data-tab="sum">Ringkasan item</button><button data-tab="int">Interpretasi</button><button data-tab="syn">Syntax R</button>
+      </div>
+      <div class="tabpage active" data-tabpage="irt:curves"><div id="irt_curves"></div></div>
+      <div class="tabpage" data-tabpage="irt:iif"><div id="irt_iif"></div></div>
+      <div class="tabpage" data-tabpage="irt:tif"><div class="grid-2"><div id="irt_tif"></div><div id="irt_se"></div></div>
+        <div class="note">Test information dan standard error ditampilkan terpisah karena skalanya berbeda. Hubungan dasarnya SE(θ) ≈ 1/√I(θ): kurva SE turun tepat di tempat test information naik.</div></div>
+      <div class="tabpage" data-tabpage="irt:tcc"><div id="irt_tcc"></div></div>
+      <div class="tabpage" data-tabpage="irt:sum"><div id="irt_summary"></div></div>
+      <div class="tabpage" data-tabpage="irt:int"><div id="irt_interpret"></div></div>
+      <div class="tabpage" data-tabpage="irt:syn"><div id="irt_syntax"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ RELIABILITY ============================ -->
+<section class="page" id="page-rel">
+  <div class="module-head">
+    <div class="t"><div class="module-icon" data-icon="rel"></div><div><h1>Reliability Explorer</h1>
+      <p>Konsistensi dan presisi skor: alpha, omega, inter-item correlation, SEM, panjang tes, dan kesalahan scoring.</p></div></div>
+    <div class="head-actions"><button class="btn btn-primary" data-share="rel">Salin tautan</button></div>
+  </div>
+  <div class="layout">
+    <aside class="sidebar">
+      <details class="help"><summary>Apa yang dipelajari modul ini?</summary><div class="body">
+        <p>Reliability adalah derajat konsistensi atau presisi skor. Reliability tinggi berarti skor relatif lebih sedikit dipengaruhi error, tetapi tidak otomatis berarti tes valid atau unidimensional.</p>
+        <p><strong>Alpha dan omega.</strong> Cronbach's alpha mengasumsikan seluruh item memberi kontribusi setara. McDonald's omega dihitung dari factor loading, sehingga tidak menuntut asumsi itu. Jarak antara keduanya melebar justru ketika ada item lemah atau reverse item yang belum direcode.</p>
+        <p><strong>Reverse item tanpa recoding.</strong> Mensimulasikan kesalahan scoring yang lazim: item yang arahnya terbalik dapat menghasilkan corrected item-total correlation negatif.</p>
+        <p><strong>Kurva panjang tes.</strong> Item ditambahkan dalam urutan acak lalu dirata-ratakan, sehingga yang terlihat benar-benar efek menambah item, bukan efek urutan kolom.</p>
+      </div></details>
+      <div class="panel"><h3>Simulasi skala</h3>
+        <div class="field"><label for="rel_n">Jumlah responden <span class="val" data-val="rel_n"></span></label><input type="range" id="rel_n" min="100" max="1500" step="50" value="400"></div>
+        <div class="field"><label for="rel_k">Jumlah item <span class="val" data-val="rel_k"></span></label><input type="range" id="rel_k" min="4" max="30" step="1" value="12"></div>
+        <div class="field"><label for="rel_loading">Hubungan item dengan trait <span class="val" data-val="rel_loading"></span></label><input type="range" id="rel_loading" min="0.15" max="0.9" step="0.05" value="0.65"></div>
+        <div class="field"><label for="rel_reverse">Reverse item tanpa recoding <span class="val" data-val="rel_reverse"></span></label><input type="range" id="rel_reverse" min="0" max="6" step="1" value="0"></div>
+        <div class="field"><label for="rel_bad">Jumlah item lemah <span class="val" data-val="rel_bad"></span></label><input type="range" id="rel_bad" min="0" max="6" step="1" value="1"></div>
+        <div class="field"><label for="rel_seed">Seed</label><div class="seed-row"><input type="number" id="rel_seed" value="1234" min="1" max="999999" step="1"><button class="btn" type="button" data-dice="rel_seed" title="Seed acak">🎲</button></div></div>
+      </div>
+    </aside>
+    <div>
+      <div class="metrics" id="rel_metrics"></div>
+      <div class="tabs" data-tabs="rel">
+        <button data-tab="obs" class="active">Trait dan skor teramati</button><button data-tab="items">Analisis item</button>
+        <button data-tab="len">Panjang tes</button><button data-tab="int">Interpretasi</button><button data-tab="syn">Syntax R</button>
+      </div>
+      <div class="tabpage active" data-tabpage="rel:obs"><div id="rel_true_obs"></div><div class="dl-row" id="rel_dl"></div></div>
+      <div class="tabpage" data-tabpage="rel:items"><div id="rel_items"></div></div>
+      <div class="tabpage" data-tabpage="rel:len"><div id="rel_curve"></div><div id="rel_curve_note"></div></div>
+      <div class="tabpage" data-tabpage="rel:int"><div id="rel_interpret"></div></div>
+      <div class="tabpage" data-tabpage="rel:syn"><div id="rel_syntax"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ FACTOR ANALYSIS ============================ -->
+<section class="page" id="page-fa">
+  <div class="module-head">
+    <div class="t"><div class="module-icon" data-icon="fa"></div><div><h1>Factor Analysis Lab</h1>
+      <p>Latent structure di balik korelasi antar-item: loading, cross-loading, korelasi faktor, communality, dan parallel analysis.</p></div></div>
+    <div class="head-actions"><button class="btn btn-primary" data-share="fa">Salin tautan</button></div>
+  </div>
+  <div class="layout">
+    <aside class="sidebar">
+      <details class="help"><summary>Apa yang dipelajari modul ini?</summary><div class="body">
+        <p>Factor analysis mempelajari latent structure di balik korelasi antar-item. Item yang mengukur construct yang sama diharapkan berbagi common variance yang dapat direpresentasikan satu atau beberapa latent factor.</p>
+        <p><strong>Cross-loading dan factor correlation.</strong> Keduanya membuat simple structure lebih sulit terlihat. Karena faktor boleh berkorelasi, solusi multi-faktor memakai oblique rotation (promax).</p>
+        <p><strong>Parallel analysis.</strong> Membandingkan eigenvalue data dengan eigenvalue data acak untuk membantu menentukan jumlah faktor yang layak dipertahankan.</p>
+        <p><strong>Catatan.</strong> Loading hasil ekstraksi tidak harus sama persis dengan yang Anda setel. Pada cross-loading dan korelasi faktor yang besar, rotasi memang tidak dapat memulihkan pola pembangkitnya secara tepat. Itu sifat rotasi, bukan kesalahan. Tabel Factor loadings menampilkan keduanya berdampingan.</p>
+      </div></details>
+      <div class="panel"><h3>Simulasi struktur faktor</h3>
+        <div class="field"><label for="fa_n">Jumlah responden <span class="val" data-val="fa_n"></span></label><input type="range" id="fa_n" min="200" max="2000" step="50" value="500"></div>
+        <div class="field"><label for="fa_nf">Jumlah faktor <span class="val" data-val="fa_nf"></span></label><input type="range" id="fa_nf" min="1" max="4" step="1" value="2"></div>
+        <div class="field"><label for="fa_ipf">Item per faktor <span class="val" data-val="fa_ipf"></span></label><input type="range" id="fa_ipf" min="3" max="8" step="1" value="5"></div>
+        <div class="field"><label for="fa_loading">Primary loading <span class="val" data-val="fa_loading"></span></label><input type="range" id="fa_loading" min="0.3" max="0.9" step="0.05" value="0.7"></div>
+        <div class="field"><label for="fa_cross">Cross-loading <span class="val" data-val="fa_cross"></span></label><input type="range" id="fa_cross" min="0" max="0.4" step="0.05" value="0.1"></div>
+        <div class="field"><label for="fa_fr">Korelasi antar-faktor <span class="val" data-val="fa_fr"></span></label><input type="range" id="fa_fr" min="0" max="0.8" step="0.05" value="0.3"></div>
+        <div class="field"><label for="fa_seed">Seed</label><div class="seed-row"><input type="number" id="fa_seed" value="444" min="1" max="999999" step="1"><button class="btn" type="button" data-dice="fa_seed" title="Seed acak">🎲</button></div></div>
+      </div>
+    </aside>
+    <div>
+      <div class="metrics" id="fa_metrics"></div>
+      <div class="tabs" data-tabs="fa">
+        <button data-tab="scree" class="active">Scree &amp; parallel analysis</button><button data-tab="load">Factor loadings</button>
+        <button data-tab="comm">Communality</button><button data-tab="int">Interpretasi</button><button data-tab="syn">Syntax R</button>
+      </div>
+      <div class="tabpage active" data-tabpage="fa:scree"><div id="fa_scree"></div><div class="dl-row" id="fa_dl"></div></div>
+      <div class="tabpage" data-tabpage="fa:load"><div id="fa_loadings"></div><div id="fa_loading_note"></div></div>
+      <div class="tabpage" data-tabpage="fa:comm"><div id="fa_communal"></div></div>
+      <div class="tabpage" data-tabpage="fa:int"><div id="fa_interpret"></div></div>
+      <div class="tabpage" data-tabpage="fa:syn"><div id="fa_syntax"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ DIF ============================ -->
+<section class="page" id="page-dif">
+  <div class="module-head">
+    <div class="t"><div class="module-icon" data-icon="dif"></div><div><h1>DIF Explorer</h1>
+      <p>Apakah item berfungsi berbeda antar-group setelah peserta dibandingkan pada level kemampuan yang sama?</p></div></div>
+    <div class="head-actions"><button class="btn btn-primary" data-share="dif">Salin tautan</button></div>
+  </div>
+  <div class="layout">
+    <aside class="sidebar">
+      <details class="help"><summary>Apa yang dipelajari modul ini?</summary><div class="body">
+        <p>Differential Item Functioning menanyakan apakah item berfungsi berbeda antar-group setelah peserta dibandingkan pada level kemampuan yang sama. Reference dan Focal hanya label; Focal tidak berarti group tersebut bermasalah atau lebih rendah.</p>
+        <p><strong>Matching variable.</strong> Inilah keputusan yang paling menentukan. True theta hanya tersedia dalam simulasi. Skor total tersedia di data nyata, tetapi ikut terkontaminasi item yang ber-DIF. Rest score membuang item yang sedang diperiksa dari skor pembandingnya, versi sederhana dari purification.</p>
+        <p><strong>Uniform vs non-uniform.</strong> Δb menggeser kurva (uniform); Δa mengubah kemiringannya, sehingga besar dan arah selisih berubah menurut θ (non-uniform).</p>
+        <p><strong>Mantel-Haenszel dan ETS.</strong> ΔMH negatif berarti item lebih menguntungkan Reference group. Klasifikasi A/B/C berbasis effect size, sehingga tidak ikut membesar hanya karena N bertambah.</p>
+      </div></details>
+      <div class="panel accent"><h3>Theta yang diperiksa</h3>
+        <div class="field"><label for="dif_theta">θ <span class="val" data-val="dif_theta"></span></label><input type="range" id="dif_theta" min="-3" max="3" step="0.1" value="0"></div></div>
+      <div class="panel"><h3>1. Item pada Reference group</h3>
+        <div class="field"><label for="dif_a">Discrimination (a) <span class="val" data-val="dif_a"></span></label><input type="range" id="dif_a" min="0.4" max="3" step="0.1" value="1.4"></div>
+        <div class="field"><label for="dif_b">Difficulty (b) <span class="val" data-val="dif_b"></span></label><input type="range" id="dif_b" min="-2.5" max="2.5" step="0.1" value="0"></div></div>
+      <div class="panel"><h3>2. Pergeseran pada Focal group</h3>
+        <div class="field"><label for="dif_db">Pergeseran difficulty (Δb) <span class="val" data-val="dif_db"></span></label><input type="range" id="dif_db" min="-1.5" max="1.5" step="0.1" value="0.5"></div>
+        <div class="field"><label for="dif_da">Pergeseran discrimination (Δa) <span class="val" data-val="dif_da"></span></label><input type="range" id="dif_da" min="-1" max="1" step="0.1" value="0"></div></div>
+      <div class="panel"><h3>3. Kemampuan dan pencocokan</h3>
+        <div class="field"><label for="dif_mean">Selisih latent mean Focal <span class="val" data-val="dif_mean"></span></label><input type="range" id="dif_mean" min="-1.5" max="1.5" step="0.1" value="0">
+          <div class="hint">Mengubah latent mean group, bukan fungsi item. Gunakan untuk membedakan perbedaan group dari DIF.</div></div>
+        <div class="field"><span class="label">Matching variable</span>
+          <div class="seg" id="dif_match">
+            <label><input type="radio" name="dif_match" value="rest" checked> Rest score (tanpa item yang diuji)</label>
+            <label><input type="radio" name="dif_match" value="total"> Skor total (termasuk item yang diuji)</label>
+            <label><input type="radio" name="dif_match" value="theta"> True theta (hanya ada di simulasi)</label>
+          </div></div>
+        <div class="field"><label for="dif_n">N per group <span class="val" data-val="dif_n"></span></label><input type="range" id="dif_n" min="200" max="2000" step="100" value="600"></div>
+        <div class="field"><label for="dif_anchor">Jumlah item jangkar <span class="val" data-val="dif_anchor"></span></label><input type="range" id="dif_anchor" min="9" max="39" step="2" value="19"></div>
+        <div class="field"><label for="dif_seed">Seed</label><div class="seed-row"><input type="number" id="dif_seed" value="606" min="1" max="999999" step="1"><button class="btn" type="button" data-dice="dif_seed" title="Seed acak">🎲</button></div></div>
+      </div>
+    </aside>
+    <div>
+      <div class="metrics" id="dif_metrics"></div>
+      <div class="tabs" data-tabs="dif">
+        <button data-tab="icc" class="active">Kurva item per group</button><button data-tab="gap">Selisih probabilitas</button>
+        <button data-tab="emp">Empiris per skor</button><button data-tab="det">Deteksi statistik</button>
+        <button data-tab="int">Interpretasi</button><button data-tab="syn">Syntax R</button>
+      </div>
+      <div class="tabpage active" data-tabpage="dif:icc"><div id="dif_icc"></div></div>
+      <div class="tabpage" data-tabpage="dif:gap"><div id="dif_gap"></div></div>
+      <div class="tabpage" data-tabpage="dif:emp"><div id="dif_empirical"></div><div class="dl-row" id="dif_dl"></div></div>
+      <div class="tabpage" data-tabpage="dif:det"><div id="dif_detect"></div><div id="dif_coef"></div></div>
+      <div class="tabpage" data-tabpage="dif:int"><div id="dif_interpret"></div></div>
+      <div class="tabpage" data-tabpage="dif:syn"><div id="dif_syntax"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ VALIDITY ============================ -->
+<section class="page" id="page-val">
+  <div class="module-head">
+    <div class="t"><div class="module-icon" data-icon="val"></div><div><h1>Validity Lab</h1>
+      <p>Reliability membatasi validity: attenuation, range restriction, dan koreksi untuk keduanya.</p></div></div>
+    <div class="head-actions"><button class="btn btn-primary" data-share="val">Salin tautan</button></div>
+  </div>
+  <div class="layout">
+    <aside class="sidebar">
+      <details class="help"><summary>Apa yang dipelajari modul ini?</summary><div class="body">
+        <p>Reliability membatasi validity. Korelasi antara dua skor teramati tidak dapat melebihi akar dari hasil kali reliability keduanya, betapapun kuat hubungan sebenarnya.</p>
+        <p><strong>Attenuation.</strong> r teramati = ρ × √(rel_x × rel_y). Error pengukuran menekan korelasi ke arah nol.</p>
+        <p><strong>Range restriction.</strong> Bila peserta diseleksi pada prediktor, variasi prediktor mengecil dan korelasi ikut mengecil. Ini persis situasi validasi tes seleksi: kriteria hanya terlihat pada mereka yang diterima.</p>
+        <p><strong>Koreksi.</strong> Koreksi attenuation dan koreksi Thorndike Case II mengembalikan estimasi ke nilai sebenarnya. Keduanya adalah estimasi, bukan pengukuran ulang; jangan dilaporkan tanpa menyebut nilai tidak terkoreksinya.</p>
+      </div></details>
+      <div class="panel"><h3>Hubungan sebenarnya</h3>
+        <div class="field"><label for="val_rho">Korelasi true score (ρ) <span class="val" data-val="val_rho"></span></label><input type="range" id="val_rho" min="0" max="0.9" step="0.05" value="0.5"></div></div>
+      <div class="panel"><h3>Kualitas pengukuran</h3>
+        <div class="field"><label for="val_relx">Reliability prediktor (X) <span class="val" data-val="val_relx"></span></label><input type="range" id="val_relx" min="0.3" max="0.98" step="0.02" value="0.8"></div>
+        <div class="field"><label for="val_rely">Reliability kriteria (Y) <span class="val" data-val="val_rely"></span></label><input type="range" id="val_rely" min="0.3" max="0.98" step="0.02" value="0.7"></div></div>
+      <div class="panel"><h3>Seleksi</h3>
+        <div class="field"><label for="val_select">Persentase teratas yang diterima <span class="val" data-val="val_select" data-suffix="%"></span></label><input type="range" id="val_select" min="10" max="100" step="5" value="100">
+          <div class="hint">100% berarti tanpa seleksi. Turunkan untuk melihat range restriction bekerja.</div></div>
+        <div class="field"><label for="val_n">Jumlah pelamar <span class="val" data-val="val_n"></span></label><input type="range" id="val_n" min="500" max="5000" step="100" value="1200"></div>
+        <div class="field"><label for="val_seed">Seed</label><div class="seed-row"><input type="number" id="val_seed" value="2026" min="1" max="999999" step="1"><button class="btn" type="button" data-dice="val_seed" title="Seed acak">🎲</button></div></div>
+      </div>
+    </aside>
+    <div>
+      <div class="metrics" id="val_metrics"></div>
+      <div class="tabs" data-tabs="val">
+        <button data-tab="att" class="active">Attenuation</button><button data-tab="rr">Range restriction</button>
+        <button data-tab="tab">Ringkasan koreksi</button><button data-tab="int">Interpretasi</button><button data-tab="syn">Syntax R</button>
+      </div>
+      <div class="tabpage active" data-tabpage="val:att"><div id="val_atten"></div><div id="val_atten_note"></div></div>
+      <div class="tabpage" data-tabpage="val:rr"><div id="val_scatter"></div><div class="dl-row" id="val_dl"></div></div>
+      <div class="tabpage" data-tabpage="val:tab"><div id="val_table"></div></div>
+      <div class="tabpage" data-tabpage="val:int"><div id="val_interpret"></div></div>
+      <div class="tabpage" data-tabpage="val:syn"><div id="val_syntax"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ SCALE DEVELOPMENT ============================ -->
+<section class="page" id="page-sc">
+  <div class="module-head">
+    <div class="t"><div class="module-icon" data-icon="sc"></div><div><h1>Scale Development Lab</h1>
+      <p>Review item secara statistik dan konsekuensi penghapusan item satu per satu.</p></div></div>
+    <div class="head-actions"><button class="btn btn-primary" data-share="sc">Salin tautan</button></div>
+  </div>
+  <div class="layout">
+    <aside class="sidebar">
+      <details class="help"><summary>Apa yang dipelajari modul ini?</summary><div class="body">
+        <p>Scale development adalah proses membangun dan meninjau item agar skala merepresentasikan target construct secara memadai. Statistik item membantu menemukan potensi masalah, tetapi tujuannya bukan memaksimalkan alpha.</p>
+        <p><strong>Mengapa "Review", bukan "Delete".</strong> Corrected item-total correlation yang rendah bisa muncul karena item lemah, reverse scoring yang belum benar, wording yang ambigu, variance respons yang sempit, atau karena item mewakili aspek construct yang berbeda namun tetap penting.</p>
+        <p><strong>Penghapusan bertahap.</strong> Item dihapus satu per satu, bukan sekaligus, karena setiap penghapusan mengubah skor total dan karena itu mengubah corrected item-total correlation seluruh item lain.</p>
+        <p><strong>Sebelum membuang item.</strong> Periksa kesesuaian dengan blueprint, scoring dan reverse coding, wording, distribusi respons, factor loading bila tersedia, konten yang tumpang tindih, expert judgment, dan cakupan domain.</p>
+      </div></details>
+      <div class="panel"><h3>Buat item pool</h3>
+        <div class="field"><label for="sc_n">Jumlah responden <span class="val" data-val="sc_n"></span></label><input type="range" id="sc_n" min="100" max="1500" step="50" value="400"></div>
+        <div class="field"><label for="sc_k">Jumlah item awal <span class="val" data-val="sc_k"></span></label><input type="range" id="sc_k" min="8" max="40" step="1" value="20"></div>
+        <div class="field"><label for="sc_loading">Primary item loading <span class="val" data-val="sc_loading"></span></label><input type="range" id="sc_loading" min="0.3" max="0.85" step="0.05" value="0.6"></div>
+        <div class="field"><label for="sc_bad">Jumlah item lemah <span class="val" data-val="sc_bad"></span></label><input type="range" id="sc_bad" min="0" max="8" step="1" value="3"></div>
+        <div class="field"><label for="sc_reverse">Reverse item tanpa recoding <span class="val" data-val="sc_reverse"></span></label><input type="range" id="sc_reverse" min="0" max="6" step="1" value="2"></div>
+        <div class="field"><label for="sc_cut">Cutoff corrected item-total <span class="val" data-val="sc_cut"></span></label><input type="range" id="sc_cut" min="0.1" max="0.5" step="0.05" value="0.3"></div>
+        <div class="field"><label for="sc_seed">Seed</label><div class="seed-row"><input type="number" id="sc_seed" value="777" min="1" max="999999" step="1"><button class="btn" type="button" data-dice="sc_seed" title="Seed acak">🎲</button></div></div>
+      </div>
+    </aside>
+    <div>
+      <div class="metrics" id="sc_metrics"></div>
+      <div class="tabs" data-tabs="sc">
+        <button data-tab="tab" class="active">Tabel keputusan</button><button data-tab="step">Penghapusan bertahap</button>
+        <button data-tab="diag">Diagnostik item</button><button data-tab="int">Interpretasi</button><button data-tab="syn">Syntax R</button>
+      </div>
+      <div class="tabpage active" data-tabpage="sc:tab"><div id="sc_table"></div><div class="dl-row" id="sc_dl"></div></div>
+      <div class="tabpage" data-tabpage="sc:step"><div class="grid-2" id="sc_stepwise"></div><div id="sc_step_note"></div></div>
+      <div class="tabpage" data-tabpage="sc:diag"><div id="sc_diag"></div></div>
+      <div class="tabpage" data-tabpage="sc:int"><div id="sc_interpret"></div></div>
+      <div class="tabpage" data-tabpage="sc:syn"><div id="sc_syntax"></div></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer"><span>© 2026 Hanif Akhtar · Psychometrics Learning Lab <span id="app_version"></span></span>
+  <span>Untuk pembelajaran; bukan pengganti analisis psikometrik pada data empiris.</span></footer>
+<div id="toasts" aria-live="polite"></div>
+
+<script src="js/rng.js"></script>
+<script src="js/psy-engine.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/tables.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
