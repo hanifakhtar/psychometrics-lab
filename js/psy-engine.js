@@ -9,7 +9,7 @@
   "use strict";
   var RNG = root.CatRng || (typeof require !== "undefined" ? require("./rng.js") : null);
   var RRng = RNG.RRng, rround = RNG.rround;
-  var APP_VERSION = "3.0.0";
+  var APP_VERSION = "3.1.0";
 
   /* ======================= utilitas statistik ======================= */
   function Acc() { this.s = 0; this.c = 0; }
@@ -697,6 +697,165 @@
     return s;
   }
 
+  /* ======================= IRT Scoring Lab ======================= */
+  // Bank 40 soal: a ~ U(0,5; 2) dan b ~ N(0, 1), keduanya dibulatkan dua desimal.
+  // Tes memakai n soal pertama dari bank lalu diurutkan dari termudah ke tersulit,
+  // sehingga menambah jumlah soal tidak mengubah soal yang sudah ada.
+  var SCORING_BANK = 40, SCORING_LIM = 4, SCORING_NQ = 161, SCORING_STEP = 0.01;
+  function scoringBank(seed) {
+    var rng = new RRng(seed), a = [], b = [], i;
+    for (i = 0; i < SCORING_BANK; i++) a.push(rround(rng.runif(0.5, 2), 2));
+    for (i = 0; i < SCORING_BANK; i++) b.push(clamp(rround(rng.rnorm(0, 1), 2), -2.5, 2.5));
+    return { a: a, b: b, rng: rng };
+  }
+  // cfg: { seed, n, model ("Rasch" | "2PL" | "3PL"), c }
+  function scoringTest(cfg) {
+    var bank = scoringBank(cfg.seed), n = Math.max(1, Math.min(SCORING_BANK, cfg.n)), idx = [], i;
+    for (i = 0; i < n; i++) idx.push(i);
+    idx.sort(function (x, y) { return bank.b[x] - bank.b[y] || x - y; });
+    var items = idx.map(function (j) {
+      return { bank: j + 1, a: cfg.model === "Rasch" ? 1 : bank.a[j], b: bank.b[j], c: cfg.model === "3PL" ? cfg.c : 0, d: 1 };
+    });
+    return { items: items, model: cfg.model, rng: bank.rng };
+  }
+  function scoringP(theta, it) { return it.c + (1 - it.c) * plogis(it.a * (theta - it.b)); }
+  // Bobot jawaban benar pada persamaan skor (turunan log-likelihood):
+  // d logL / d theta = sum_i w_i(theta) * (x_i - P_i(theta)),  w_i = a_i * L_i / P_i
+  // Rasch: w = 1; 2PL: w = a; 3PL: w bergantung pada theta karena ada peluang menebak.
+  function scoringWeight(theta, it) {
+    var L = plogis(it.a * (theta - it.b));
+    return it.a * L / (it.c + (1 - it.c) * L);
+  }
+  function scoringInfo(theta, items) {
+    var s = 0;
+    for (var j = 0; j < items.length; j++) s += irtInfo(theta, items[j].a, items[j].b, items[j].c, 1, "4PL");
+    return s;
+  }
+  function scoringLogLik(theta, x, items) {
+    var s = 0;
+    for (var j = 0; j < items.length; j++) { var p = scoringP(theta, items[j]); s += x[j] ? Math.log(p) : Math.log(1 - p); }
+    return s;
+  }
+  // Tabel log P dan log (1 - P) pada titik kuadratur, dipakai berulang untuk banyak peserta.
+  function scoringTables(items) {
+    var q = seqLen(-SCORING_LIM, SCORING_LIM, SCORING_NQ), grid = [], g;
+    for (g = 0; g <= Math.round(2 * SCORING_LIM / SCORING_STEP); g++) grid.push(-SCORING_LIM + g * SCORING_STEP);
+    var mk = function (pts) {
+      var lp = [], lq = [];
+      items.forEach(function (it) {
+        var a = new Float64Array(pts.length), b = new Float64Array(pts.length);
+        for (var k = 0; k < pts.length; k++) { var p = scoringP(pts[k], it); a[k] = Math.log(p); b[k] = Math.log(1 - p); }
+        lp.push(a); lq.push(b);
+      });
+      return { lp: lp, lq: lq };
+    };
+    var tq = mk(q), tg = mk(grid);
+    var prior = q.map(function (t) { return Math.exp(-0.5 * t * t) / Math.sqrt(2 * Math.PI); });
+    return { items: items, q: q, prior: prior, lpq: tq.lp, lqq: tq.lq, grid: grid, lpg: tg.lp, lqg: tg.lq };
+  }
+  function llOnTable(x, lp, lq, len) {
+    var ll = new Float64Array(len);
+    for (var j = 0; j < lp.length; j++) {
+      var row = x[j] ? lp[j] : lq[j];
+      for (var k = 0; k < len; k++) ll[k] += row[k];
+    }
+    return ll;
+  }
+  // EAP dengan prior N(0, 1) pada 161 titik kuadratur di [-4, 4]
+  function scoringEAP(x, T, keepPost) {
+    var nq = T.q.length, ll = llOnTable(x, T.lpq, T.lqq, nq), mx = -Infinity, k;
+    for (k = 0; k < nq; k++) if (ll[k] > mx) mx = ll[k];
+    var w = new Float64Array(nq), sw = 0, sm = 0;
+    for (k = 0; k < nq; k++) { w[k] = Math.exp(ll[k] - mx) * T.prior[k]; sw += w[k]; sm += T.q[k] * w[k]; }
+    var m = sm / sw, sv = 0;
+    for (k = 0; k < nq; k++) sv += (T.q[k] - m) * (T.q[k] - m) * w[k];
+    var out = { theta: m, se: Math.sqrt(sv / sw), boundary: 0 };
+    if (keepPost) out.post = Array.prototype.map.call(w, function (v) { return v / sw; });
+    return out;
+  }
+  // MLE: cari maksimum pada grid 0,01 di [-4, 4], lalu perhalus dengan golden-section.
+  // Bila maksimum ada di tepi, likelihood terus naik ke luar rentang: theta dilaporkan
+  // pada batas dan diberi tanda boundary (-1 atau +1).
+  function scoringMLE(x, T) {
+    var G = T.grid.length, ll = llOnTable(x, T.lpg, T.lqg, G), best = 0, k;
+    for (k = 1; k < G; k++) if (ll[k] > ll[best]) best = k;
+    if (best === 0 || best === G - 1) return { theta: T.grid[best], se: NaN, boundary: best === 0 ? -1 : 1 };
+    var lo = T.grid[best] - SCORING_STEP, hi = T.grid[best] + SCORING_STEP, gr = (Math.sqrt(5) - 1) / 2;
+    var f = function (t) { return scoringLogLik(t, x, T.items); };
+    var c1 = hi - gr * (hi - lo), c2 = lo + gr * (hi - lo), f1 = f(c1), f2 = f(c2);
+    for (var it = 0; it < 200 && hi - lo > 1e-12; it++) {
+      if (f1 >= f2) { hi = c2; c2 = c1; f2 = f1; c1 = hi - gr * (hi - lo); f1 = f(c1); }
+      else { lo = c1; c1 = c2; f1 = f2; c2 = lo + gr * (hi - lo); f2 = f(c2); }
+    }
+    var th = (lo + hi) / 2;
+    return { theta: th, se: 1 / Math.sqrt(scoringInfo(th, T.items)), boundary: 0 };
+  }
+  function scoringEstimate(x, T, method, keepPost) {
+    if (method === "MLE") {
+      var r = scoringMLE(x, T);
+      if (keepPost) {
+        var ll = llOnTable(x, T.lpq, T.lqq, T.q.length), mx = Math.max.apply(null, ll);
+        r.post = Array.prototype.map.call(ll, function (v) { return Math.exp(v - mx); });
+      }
+      return r;
+    }
+    return scoringEAP(x, T, keepPost);
+  }
+  // Pasangan soal (i lebih mudah dari j) dengan soal mudah salah tetapi soal sulit benar.
+  function guttmanErrors(x) {
+    var e = 0, wrongBefore = 0;
+    for (var j = 0; j < x.length; j++) { if (x[j]) e += wrongBefore; else wrongBefore++; }
+    return e;
+  }
+  // Lord-Wingersky: P(skor benar = r | theta) pada titik kuadratur.
+  function lordWingersky(items, q) {
+    var nq = q.length, L = [new Float64Array(nq).fill(1)];
+    items.forEach(function (it) {
+      var p = q.map(function (t) { return scoringP(t, it); }), m = L.length, N = [];
+      for (var r = 0; r <= m; r++) {
+        var row = new Float64Array(nq);
+        for (var k = 0; k < nq; k++) row[k] = (r < m ? L[r][k] * (1 - p[k]) : 0) + (r > 0 ? L[r - 1][k] * p[k] : 0);
+        N.push(row);
+      }
+      L = N;
+    });
+    return L;
+  }
+  // EAP berbasis jumlah benar (summed-score EAP): satu skor untuk tiap jumlah benar.
+  function summedScoreEAP(items) {
+    var q = seqLen(-SCORING_LIM, SCORING_LIM, SCORING_NQ), prior = q.map(function (t) { return Math.exp(-0.5 * t * t) / Math.sqrt(2 * Math.PI); });
+    var L = lordWingersky(items, q);
+    return L.map(function (row, r) {
+      var sw = 0, sm = 0, sv = 0, k;
+      for (k = 0; k < q.length; k++) { var w = row[k] * prior[k]; sw += w; sm += q[k] * w; }
+      var m = sm / sw;
+      for (k = 0; k < q.length; k++) sv += (q[k] - m) * (q[k] - m) * row[k] * prior[k];
+      return { raw: r, theta: m, se: Math.sqrt(sv / sw), prob: sw * (q[1] - q[0]) };
+    });
+  }
+  // Simulasi peserta dari model yang sama, lalu skoring setiap pola jawaban.
+  // Melanjutkan aliran acak bank soal: theta <- rnorm(N), lalu rbinom per kolom soal.
+  function scoringSimulate(cfg, S, T, method) {
+    var rng = S.rng, N = cfg.N, items = S.items, n = items.length, i, j;
+    var theta = new Array(N);
+    for (i = 0; i < N; i++) theta[i] = rng.rnorm(0, 1);
+    var X = [];
+    for (j = 0; j < n; j++) {
+      var col = new Array(N);
+      for (i = 0; i < N; i++) col[i] = rng.rbinom1(scoringP(theta[i], items[j]));
+      X.push(col);
+    }
+    var raw = new Array(N), est = new Array(N), se = new Array(N), bnd = new Array(N), x = new Array(n), cache = {};
+    for (i = 0; i < N; i++) {
+      var s = 0, key = "";
+      for (j = 0; j < n; j++) { x[j] = X[j][i]; s += x[j]; key += x[j]; }
+      var r = cache[key] || (cache[key] = scoringEstimate(x, T, method, false));
+      raw[i] = s; est[i] = r.theta; se[i] = r.se; bnd[i] = r.boundary;
+    }
+    var pval = X.map(function (col) { return mean(col); });
+    return { theta: theta, X: X, raw: raw, est: est, se: se, boundary: bnd, pvalue: pval };
+  }
+
   /* ======================= DIF ======================= */
   function simulateDIF(cfg) {
     var rng = new RRng(cfg.seed), n = cfg.n_per_group, i, j;
@@ -882,7 +1041,11 @@
     factorSim: factorSim, parallelRandomEigen: parallelRandomEigen, parallelRetain: parallelRetain, faSolution: faSolution,
     DICHOTOMOUS: DICHOTOMOUS, POLYTOMOUS: POLYTOMOUS, isDich: isDich, defaultSteps: defaultSteps, formatSteps: formatSteps,
     prepareSteps: prepareSteps, irtProb: irtProb, irtInfo: irtInfo, itemProbs: itemProbs, itemInfoGeneral: itemInfoGeneral,
-    itemExpected: itemExpected, simulateDIF: simulateDIF, difMatch: difMatch, difStrata: difStrata, cutInfo: cutInfo, fmtG: fmtG,
+    itemExpected: itemExpected,
+    SCORING_BANK: SCORING_BANK, scoringBank: scoringBank, scoringTest: scoringTest, scoringP: scoringP, scoringWeight: scoringWeight,
+    scoringInfo: scoringInfo, scoringLogLik: scoringLogLik, scoringTables: scoringTables, scoringEAP: scoringEAP, scoringMLE: scoringMLE,
+    scoringEstimate: scoringEstimate, guttmanErrors: guttmanErrors, lordWingersky: lordWingersky, summedScoreEAP: summedScoreEAP,
+    scoringSimulate: scoringSimulate, simulateDIF: simulateDIF, difMatch: difMatch, difStrata: difStrata, cutInfo: cutInfo, fmtG: fmtG,
     mantelHaenszel: mantelHaenszel, logisticDIF: logisticDIF, difResults: difResults,
     simulateValidity: simulateValidity, lmFit: lmFit, standardize: standardize, itemNames: itemNames
   };

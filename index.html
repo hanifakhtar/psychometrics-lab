@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Psychometrics Learning Lab</title>
-<meta name="description" content="Laboratorium interaktif untuk mempelajari psikometrika melalui simulasi: IRT, reliability, factor analysis, DIF, validity, dan scale development.">
+<meta name="description" content="Laboratorium interaktif untuk mempelajari psikometrika melalui simulasi: IRT, skoring IRT, reliability, factor analysis, DIF, validity, dan scale development.">
 <meta name="author" content="Hanif Akhtar">
 <meta name="theme-color" content="#2F6690">
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
@@ -21,6 +21,7 @@
     <nav class="nav" id="nav">
       <button data-page="home" class="active">Beranda</button>
       <button data-page="irt">IRT Playground</button>
+      <button data-page="skor">Skoring IRT</button>
       <button data-page="rel">Reliability</button>
       <button data-page="fa">Factor Analysis</button>
       <button data-page="dif">DIF</button>
@@ -47,7 +48,7 @@
       <a class="btn-hero ghost" href="#cara-memakai">Cara memakai</a>
     </div>
     <div class="hero-stats">
-      <div><strong>6</strong>modul simulasi</div>
+      <div><strong>7</strong>modul simulasi</div>
       <div><strong>Syntax R</strong>di setiap modul</div>
       <div><strong>CSV &amp; PNG</strong>untuk tugas mahasiswa</div>
     </div>
@@ -57,6 +58,8 @@
   <div class="module-grid">
     <button class="module-card" data-go="irt"><div class="module-icon" data-icon="irt"></div><h3>IRT Playground</h3>
       <p>Hubungan latent trait, parameter item, peluang respons, item information, test information, dan standard error pada model Rasch, 2PL, 3PL, 4PL, RSM, PCM, dan GRM. Kini sampai 20 item.</p><span class="go">Buka modul →</span></button>
+    <button class="module-card" data-go="skor"><div class="module-icon" data-icon="skor"></div><h3>IRT Scoring Lab</h3>
+      <p>Dari pola jawaban ke skor: EAP dan MLE, jumlah benar sama tetapi skor berbeda, bobot jawaban benar, dan konversi skor antar-paket soal. Cocok untuk menjelaskan skor UTBK.</p><span class="go">Buka modul →</span></button>
     <button class="module-card" data-go="rel"><div class="module-icon" data-icon="rel"></div><h3>Reliability Explorer</h3>
       <p>Cronbach's alpha dengan interval Feldt, McDonald's omega, mean inter-item correlation, SEM, serta efek panjang tes dan kesalahan scoring.</p><span class="go">Buka modul →</span></button>
     <button class="module-card" data-go="fa"><div class="module-icon" data-icon="fa"></div><h3>Factor Analysis Lab</h3>
@@ -97,7 +100,7 @@
   <div class="module-head">
     <div class="t"><div class="module-icon" data-icon="irt"></div><div><h1>IRT Playground</h1>
       <p>Hubungan antara latent trait, parameter item, peluang respons, information, dan standard error.</p></div></div>
-    <div class="head-actions"><a class="btn" id="irt_cat_link" target="_blank" rel="noopener">Lanjut ke CAT Lab ↗</a><button class="btn btn-primary" data-share="irt">Salin tautan</button></div>
+    <div class="head-actions"><button class="btn" type="button" data-go="skor">Simulasi skoring →</button><a class="btn" id="irt_cat_link" target="_blank" rel="noopener">Lanjut ke CAT Lab ↗</a><button class="btn btn-primary" data-share="irt">Salin tautan</button></div>
   </div>
   <div class="layout">
     <aside class="sidebar">
@@ -147,6 +150,67 @@
       <div class="tabpage" data-tabpage="irt:sum"><div id="irt_summary"></div></div>
       <div class="tabpage" data-tabpage="irt:int"><div id="irt_interpret"></div></div>
       <div class="tabpage" data-tabpage="irt:syn"><div id="irt_syntax"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ IRT SCORING ============================ -->
+<section class="page" id="page-skor">
+  <div class="module-head">
+    <div class="t"><div class="module-icon" data-icon="skor"></div><div><h1>IRT Scoring Lab</h1>
+      <p>Dari pola jawaban ke skor: mengapa jumlah benar yang sama bisa menghasilkan skor berbeda, seperti yang sering ditanyakan tentang skor UTBK.</p></div></div>
+    <div class="head-actions"><button class="btn btn-primary" data-share="skor">Salin tautan</button></div>
+  </div>
+  <div class="layout">
+    <aside class="sidebar">
+      <details class="help"><summary>Apa yang dipelajari modul ini?</summary><div class="body">
+        <p>Skoring IRT tidak menjumlahkan poin per soal. Parameter setiap soal diestimasi lebih dulu dari respons seluruh peserta. Setelah itu, untuk setiap peserta dicari nilai θ yang paling sesuai dengan <em>seluruh</em> pola jawabannya, lalu estimasi θ diubah ke skala laporan.</p>
+        <p><strong>Jumlah benar sama, skor beda.</strong> Pada Rasch, jumlah benar menentukan estimasi θ sepenuhnya. Pada 2PL dan 3PL, soal mana yang dijawab benar ikut menentukan.</p>
+        <p><strong>"Soal sulit bobotnya lebih besar"?</strong> Penjelasan populer tentang skor UTBK sering berbunyi begitu. Pada IRT standar, bobot jawaban benar berasal dari discrimination (a), dan pada 3PL juga dari kemungkinan menebak. Tingkat kesulitan (b) bekerja di tempat lain: menentukan konversi jumlah benar ke skor untuk satu paket soal.</p>
+        <p><strong>EAP dan MLE.</strong> EAP memakai prior N(0, 1), sehingga selalu menghasilkan angka, termasuk untuk semua benar atau semua salah. MLE hanya memakai likelihood dan bisa tidak berhingga.</p>
+        <p><strong>Catatan.</strong> Model, parameter soal, metode estimasi, dan transformasi skala UTBK tidak dipublikasikan secara rinci. Angka di modul ini adalah ilustrasi IRT standar, bukan replika skor resmi.</p>
+      </div></details>
+      <div class="panel"><h3>Tes</h3>
+        <div class="field"><label for="skor_model">Model IRT</label>
+          <select id="skor_model"><option>Rasch</option><option>2PL</option><option selected>3PL</option></select>
+          <div class="hint" id="skor_model_note"></div></div>
+        <div class="field"><label for="skor_n">Jumlah soal <span class="val" data-val="skor_n"></span></label><input type="range" id="skor_n" min="10" max="40" step="1" value="20"></div>
+        <div class="field" data-cond="3pl"><label for="skor_c">Peluang menebak (c) <span class="val" data-val="skor_c"></span></label><input type="range" id="skor_c" min="0" max="0.35" step="0.01" value="0.2">
+          <div class="hint">Soal pilihan ganda 5 opsi: menebak acak ≈ 0.20. Nilai yang sama dipakai untuk semua soal.</div></div>
+        <div class="field"><label for="skor_seed">Seed bank soal dan simulasi</label><div class="seed-row"><input type="number" id="skor_seed" value="2026" min="1" max="999999" step="1"><button class="btn" type="button" data-dice="skor_seed" title="Seed acak">🎲</button></div>
+          <div class="hint">a ~ U(0.5, 2) dan b ~ N(0, 1). Menambah jumlah soal tidak mengubah soal yang sudah ada.</div></div>
+      </div>
+      <div class="panel"><h3>Skoring dan skala laporan</h3>
+        <div class="field"><span class="label">Metode estimasi θ</span>
+          <div class="seg" id="skor_method">
+            <label><input type="radio" name="skor_method" value="EAP" checked> EAP (expected a posteriori, prior N(0, 1))</label>
+            <label><input type="radio" name="skor_method" value="MLE"> MLE (maximum likelihood)</label>
+          </div></div>
+        <div class="field"><label for="skor_mean">Rerata skala <span class="val" data-val="skor_mean"></span></label><input type="range" id="skor_mean" min="300" max="700" step="50" value="500"></div>
+        <div class="field"><label for="skor_sd">SD skala <span class="val" data-val="skor_sd"></span></label><input type="range" id="skor_sd" min="50" max="200" step="10" value="100">
+          <div class="hint">Skor = rerata + SD × estimasi θ. Transformasi ini hanya ilustrasi; konversi resmi UTBK tidak dipublikasikan.</div></div>
+      </div>
+      <div class="panel"><h3>Simulasi dan paket kedua</h3>
+        <div class="field"><label for="skor_N">Jumlah peserta simulasi <span class="val" data-val="skor_N"></span></label><input type="range" id="skor_N" min="200" max="3000" step="100" value="1000"></div>
+        <div class="field"><label for="skor_db">Paket 2 lebih sulit sebesar Δb <span class="val" data-val="skor_db"></span></label><input type="range" id="skor_db" min="-1.5" max="1.5" step="0.1" value="0.5">
+          <div class="hint">Paket 2 berisi soal yang sama dengan semua b digeser Δb. Dipakai di tab Paket soal berbeda.</div></div>
+      </div>
+    </aside>
+    <div>
+      <div class="pat-card" id="skor_editor"></div>
+      <div class="metrics" id="skor_metrics"></div>
+      <div class="tabs" data-tabs="skor">
+        <button data-tab="cmp" class="active">Pola A vs B</button><button data-tab="sim">Jumlah benar vs skor</button>
+        <button data-tab="w">Bobot jawaban</button><button data-tab="form">Paket soal berbeda</button>
+        <button data-tab="items">Ringkasan soal</button><button data-tab="int">Interpretasi</button><button data-tab="syn">Syntax R</button>
+      </div>
+      <div class="tabpage active" data-tabpage="skor:cmp"><div id="skor_like"></div><div id="skor_cmp_table"></div><div id="skor_cmp_note"></div></div>
+      <div class="tabpage" data-tabpage="skor:sim"><div id="skor_scatter"></div><div class="dl-row" id="skor_dl"></div><div id="skor_range"></div></div>
+      <div class="tabpage" data-tabpage="skor:w"><div id="skor_weight"></div><div id="skor_weight_note"></div><div id="skor_weight_theta"></div></div>
+      <div class="tabpage" data-tabpage="skor:form"><div id="skor_forms"></div><div id="skor_form_note"></div><div id="skor_form_table"></div></div>
+      <div class="tabpage" data-tabpage="skor:items"><div id="skor_items"></div></div>
+      <div class="tabpage" data-tabpage="skor:int"><div id="skor_interpret"></div></div>
+      <div class="tabpage" data-tabpage="skor:syn"><div id="skor_syntax"></div></div>
     </div>
   </div>
 </section>

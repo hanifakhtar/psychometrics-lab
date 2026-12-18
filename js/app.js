@@ -1,8 +1,8 @@
 /* ============================================================
- * app.js  -  Antarmuka Psychometrics Learning Lab (versi web 3.0.0)
+ * app.js  -  Antarmuka Psychometrics Learning Lab (versi web 3.1.0)
  * Padanan server() pada app.R Shiny v2.0.0 untuk enam modul:
  * IRT Playground, Reliability, Factor Analysis, DIF, Validity,
- * dan Scale Development.
+ * dan Scale Development. Versi 3.1.0 menambah IRT Scoring Lab.
  * ============================================================ */
 (function () {
   "use strict";
@@ -67,6 +67,7 @@
     val: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20 20 5"/><circle cx="7" cy="15" r="1.2" fill="currentColor"/><circle cx="10" cy="11" r="1.2" fill="currentColor"/><circle cx="14" cy="12" r="1.2" fill="currentColor"/><circle cx="16" cy="7" r="1.2" fill="currentColor"/><circle cx="6" cy="19" r="1.2" fill="currentColor"/></svg>',
     sc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><path d="M4 17l3 3M7 17l-3 3"/></svg>',
     cat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 9 11l4 3 7-9"/><path d="M15 5h5v5"/></svg>',
+    skor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17a8.5 8.5 0 0 1 17 0"/><path d="M12 17l4.2-5.2"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/><path d="M6.2 11.2l1.3 1M12 8.5v1.6M17.8 11.2l-1.3 1"/></svg>',
     moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
     sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
   };
@@ -79,7 +80,7 @@
     $("theme_btn").innerHTML = m === "dark" ? ICONS.sun : ICONS.moon;
     Charts.redrawAll();
   }
-  var PAGES = ["home", "irt", "rel", "fa", "dif", "val", "sc"], current = "home", dirty = {};
+  var PAGES = ["home", "irt", "skor", "rel", "fa", "dif", "val", "sc"], current = "home", dirty = {};
   function showPage(p, noHash) {
     if (PAGES.indexOf(p) < 0) p = "home";
     current = p;
@@ -369,6 +370,320 @@
     else fn = "\n# " + z.model + ": probabilitas kategori dari adjacent-category logit\npcm_probs <- function(theta, b, steps) {\n  delta <- b + (steps - mean(steps))\n  eta   <- c(0, cumsum(theta - delta))\n  w     <- exp(eta - max(eta))\n  w / sum(w)\n}\n\ntheta <- " + f2(th) + "\n" +
       (z.model === "RSM" ? "t(sapply(items, function(it) round(pcm_probs(theta, it$b, common_steps), 3)))" : "t(sapply(items, function(it) round(pcm_probs(theta, it$b, it$steps), 3)))");
     return "# Psychometrics Learning Lab: IRT Playground\n# Model: " + z.model + "\n\n" + common + "items <- list(\n" + parLines + "\n)\n" + fn + "\n";
+  }
+
+  /* ============================================================
+   *                         IRT SCORING LAB
+   * ============================================================ */
+  var NB = 40;
+  function zeros40() { var z = []; for (var i = 0; i < NB; i++) z.push(0); return z; }
+  var SK = { pat: { A: { preset: "easy", x: zeros40() }, B: { preset: "hard", x: zeros40() } }, simKey: null, sim: null };
+  var SK_NOTE = {
+    Rasch: "a = 1 dan c = 0. Jumlah benar menentukan estimasi θ sepenuhnya.",
+    "2PL": "Setiap soal punya a dan b. Estimasi θ ditentukan oleh jumlah benar berbobot a.",
+    "3PL": "Ditambah peluang menebak (c). Bobot jawaban benar bergantung pada θ."
+  };
+  var LEVEL = ["", "mudah", "sedang", "sulit"];
+  function skorLevel(b) { return b < -0.5 ? 1 : b > 0.5 ? 3 : 2; }
+  function skorCfg() {
+    return { model: $("skor_model").value, n: num("skor_n"), c: num("skor_c"), seed: num("skor_seed"), method: radio("skor_method") || "EAP",
+      mean: num("skor_mean"), sd: num("skor_sd"), N: num("skor_N"), db: num("skor_db"), k: num("skor_k") };
+  }
+  // Pola dalam urutan tes (termudah -> tersulit). Disimpan per nomor bank agar tetap
+  // menempel pada soal yang sama ketika jumlah soal diubah.
+  function skorPattern(p, items, k) {
+    var st = SK.pat[p], n = items.length;
+    if (st.preset === "easy" || st.preset === "hard") {
+      st.x = zeros40();
+      items.forEach(function (it, j) { st.x[it.bank - 1] = (st.preset === "easy" ? j < k : j >= n - k) ? 1 : 0; });
+    }
+    return items.map(function (it) { return st.x[it.bank - 1] ? 1 : 0; });
+  }
+  function skorBuildEditor() {
+    var box = $("skor_editor");
+    box.innerHTML = '<div class="pat-top"><div><h4>Pola jawaban dua peserta</h4><div class="small-note">Soal diurutkan dari termudah (kiri) ke tersulit (kanan). Klik nomor soal untuk mengubah benar atau salah. Soal yang tidak dijawab dinilai sama dengan salah.</div></div>' +
+      '<div class="field pat-k"><label for="skor_k">k untuk isi cepat <span class="val" data-val="skor_k"></span></label><input type="range" id="skor_k" min="0" max="20" step="1" value="10"></div></div>' +
+      ["A", "B"].map(function (p) {
+        return '<div class="pat-row" data-p="' + p + '"><div class="pat-label"><strong><i style="background:var(--' + (p === "A" ? "c1" : "c2") + ')"></i>Peserta ' + p + '</strong><span id="skor_raw_' + p + '"></span></div>' +
+          '<div class="pat-body"><div class="chips" id="skor_chips_' + p + '"></div><div class="pat-actions"><span>k benar di soal</span>' +
+          '<button class="btn btn-sm" type="button" data-pat="' + p + ':easy" title="Benar pada k soal termudah">termudah</button>' +
+          '<button class="btn btn-sm" type="button" data-pat="' + p + ':hard" title="Benar pada k soal tersulit">tersulit</button>' +
+          '<button class="btn btn-sm" type="button" data-pat="' + p + ':rand" title="Benar pada k soal yang dipilih acak">acak</button></div></div></div>';
+      }).join("") +
+      '<div class="pat-legend"><span>Garis di bawah nomor:</span><span><b style="background:var(--ok)"></b>mudah (b &lt; −0.5)</span><span><b style="background:var(--warn)"></b>sedang</span><span><b style="background:var(--bad)"></b>sulit (b &gt; 0.5)</span></div>';
+    box.addEventListener("click", function (ev) {
+      var chip = ev.target.closest(".chip"), act = ev.target.closest("[data-pat]"), st;
+      if (chip) {
+        st = SK.pat[chip.getAttribute("data-p")]; var bi = +chip.getAttribute("data-bank") - 1;
+        st.preset = null; st.x[bi] = st.x[bi] ? 0 : 1; schedule("skor", 0);
+      } else if (act) {
+        var parts = act.getAttribute("data-pat").split(":"); st = SK.pat[parts[0]];
+        if (parts[1] === "rand") {
+          var n = num("skor_n"), k = Math.min(num("skor_k"), n), pos = [], i;
+          for (i = 0; i < n; i++) pos.push(i);
+          for (i = n - 1; i > 0; i--) { var r = Math.floor(Math.random() * (i + 1)), t = pos[i]; pos[i] = pos[r]; pos[r] = t; }
+          st.x = zeros40(); pos.slice(0, k).forEach(function (j) { st.x[j] = 1; }); st.preset = null;
+        } else st.preset = parts[1];
+        schedule("skor", 0);
+      }
+    });
+  }
+  function skorPatCode(p, n) { var st = SK.pat[p]; return st.preset || st.x.slice(0, n).join(""); }
+  function skorSetPat(p, v) {
+    if (v === "easy" || v === "hard") { SK.pat[p].preset = v; return true; }
+    if (/^[01]{1,40}$/.test(v)) { var x = zeros40(); v.split("").forEach(function (ch, i) { x[i] = +ch; }); SK.pat[p] = { preset: null, x: x }; return true; }
+    return false;
+  }
+  function skorSim(cfg, S, T) {
+    var key = [cfg.seed, cfg.n, cfg.model, cfg.model === "3PL" ? cfg.c : 0, cfg.N, cfg.method].join("|");
+    if (SK.simKey !== key) { SK.sim = E.scoringSimulate({ N: cfg.N }, S, T, cfg.method); SK.simKey = key; }
+    return SK.sim;
+  }
+  function runSkor() {
+    var cfg = skorCfg(), S = E.scoringTest(cfg), items = S.items, n = items.length, T = E.scoringTables(items);
+    var kEl = $("skor_k"); kEl.max = String(n); if (+kEl.value > n) kEl.value = String(n); updateSlider(kEl);
+    var k = Math.min(num("skor_k"), n), dich3 = cfg.model === "3PL";
+    var em = dich3 && cfg.c < 0.005 ? "2PL" : cfg.model;   // 3PL dengan c = 0 identik dengan 2PL
+    qsa('#page-skor [data-cond="3pl"]').forEach(function (e) { e.classList.toggle("hidden", !dich3); });
+    $("skor_model_note").textContent = SK_NOTE[cfg.model];
+    var xA = skorPattern("A", items, k), xB = skorPattern("B", items, k);
+    var eA = E.scoringEstimate(xA, T, cfg.method, true), eB = E.scoringEstimate(xB, T, cfg.method, true);
+    var scale = function (t) { return cfg.mean + cfg.sd * t; };
+    var rA = E.sum(xA), rB = E.sum(xB), sA = scale(eA.theta), sB = scale(eB.theta), diff = sA - sB;
+    var thTxt = function (e) { return e.boundary ? (e.boundary < 0 ? "−∞" : "+∞") : f(e.theta, 2); };
+    var scTxt = function (e) { return (e.boundary ? (e.boundary < 0 ? "≤ " : "≥ ") : "") + f(scale(e.theta), 1); };
+    var sim = skorSim(cfg, S, T), simScore = sim.est.map(scale);
+    var sumTab = E.summedScoreEAP(items);
+    // ----- editor pola -----
+    ["A", "B"].forEach(function (p) {
+      var x = p === "A" ? xA : xB;
+      $("skor_chips_" + p).innerHTML = items.map(function (it, j) {
+        return '<button type="button" class="chip d' + skorLevel(it.b) + (x[j] ? " on" : "") + '" data-p="' + p + '" data-bank="' + it.bank + '" aria-pressed="' + (x[j] ? "true" : "false") +
+          '" title="Soal ' + (j + 1) + " (" + LEVEL[skorLevel(it.b)] + ") · b = " + f(it.b, 2) + " · a = " + f(it.a, 2) + (x[j] ? " · benar" : " · salah") + '">' + (j + 1) + "</button>";
+      }).join("");
+      $("skor_raw_" + p).textContent = E.sum(x) + " / " + n + " benar";
+    });
+    // ----- metrik -----
+    var byRaw = {};
+    sim.raw.forEach(function (r, i) { (byRaw[r] = byRaw[r] || []).push(simScore[i]); });
+    var grpA = byRaw[rA] || [], loA = grpA.length ? Math.min.apply(null, grpA) : NaN, hiA = grpA.length ? Math.max.apply(null, grpA) : NaN;
+    html("skor_metrics",
+      metric("Peserta A", scTxt(eA), rA + "/" + n + " benar · θ = " + thTxt(eA) + (isFinite(eA.se) ? " · SE " + f(eA.se, 2) : "")) +
+      metric("Peserta B", scTxt(eB), rB + "/" + n + " benar · θ = " + thTxt(eB) + (isFinite(eB.se) ? " · SE " + f(eB.se, 2) : "")) +
+      metric("Selisih A − B", eA.boundary || eB.boundary ? "–" : Math.abs(diff) < 0.05 ? "0.0" : fs(diff, 1),
+        eA.boundary || eB.boundary ? "MLE salah satu pola tidak berhingga" : rA === rB ? "jumlah benar sama" : "selisih jumlah benar " + fs(rA - rB, 0).replace("-", "−")) +
+      metric("Skor untuk " + rA + " benar", grpA.length ? (hiA - loA < 0.05 ? f(loA, 1) : f(loA, 1) + "–" + f(hiA, 1)) : "–",
+        grpA.length ? grpA.length + " dari " + cfg.N + " peserta simulasi" : "tidak ada di simulasi") +
+      metric("Model", cfg.model + " · " + cfg.method, dich3 ? "c = " + f(cfg.c, 2) : cfg.model === "2PL" ? "a bervariasi" : "a = 1"));
+    // ----- tab 1: posterior / likelihood -----
+    var q = T.q, dq = q[1] - q[0], eap = cfg.method === "EAP";
+    var curve = function (e) { return q.map(function (t, g) { return [t, eap ? e.post[g] / dq : e.post[g]]; }); };
+    var cA = curve(eA), cB = curve(eB), xAx = { domain: [-4, 4], nice: false, ticks: [-4, -3, -2, -1, 0, 1, 2, 3, 4] };
+    Charts.draw($("skor_like"), { title: eap ? "Distribusi posterior θ untuk pola A dan B" : "Likelihood θ untuk pola A dan B",
+      subtitle: eap ? "Estimasi θ (EAP) adalah rerata posterior. Garis vertikal menandai estimasi θ masing-masing peserta." : "Estimasi θ (MLE) adalah puncak likelihood. Likelihood diskalakan agar puncaknya 1.",
+      height: 380, filename: "skoring_posterior_AB", xLabel: "θ", yLabel: eap ? "Densitas posterior" : "Likelihood relatif", x: xAx, y: { zero: true },
+      legend: [{ label: "Peserta A: θ = " + thTxt(eA) + ", skor " + scTxt(eA), color: "c1" }, { label: "Peserta B: θ = " + thTxt(eB) + ", skor " + scTxt(eB), color: "c2", dash: "7 4" }],
+      layers: [{ type: "area", points: cA.map(function (p) { return [p[0], 0, p[1]]; }), color: "c1", opacity: 0.12 },
+        { type: "area", points: cB.map(function (p) { return [p[0], 0, p[1]]; }), color: "c2", opacity: 0.12 },
+        { type: "line", points: cA, color: "c1", width: 2.4 }, { type: "line", points: cB, color: "c2", dash: "7 4", width: 2.4 },
+        { type: "vline", x: eA.theta, color: "c1", dash: "2 4", width: 1.6 }, { type: "vline", x: eB.theta, color: "c2", dash: "2 4", width: 1.6 }] });
+    var lvl = function (x) { var c = [0, 0, 0, 0]; items.forEach(function (it, j) { if (x[j]) c[skorLevel(it.b)]++; }); return c[1] + " / " + c[2] + " / " + c[3]; };
+    var wsum = function (x) { var s = 0; items.forEach(function (it, j) { if (x[j]) s += it.a; }); return s; };
+    var wA = items.map(function (it) { return E.scoringWeight(eA.theta, it); }), wB = items.map(function (it) { return E.scoringWeight(eB.theta, it); });
+    var meanW = function (x, w) { var s = 0, m = 0; x.forEach(function (v, j) { if (v) { s += w[j]; m++; } }); return m ? s / m : NaN; };
+    var gA = E.guttmanErrors(xA), gB = E.guttmanErrors(xB);
+    var row = function (lab, a, b) { return "<tr><td>" + lab + '</td><td class="num">' + a + '</td><td class="num">' + b + "</td></tr>"; };
+    html("skor_cmp_table", '<div class="card"><h4>Perbandingan kedua pola</h4><table class="mini-table"><thead><tr><th></th><th class="num ca">Peserta A</th><th class="num cb">Peserta B</th></tr></thead><tbody>' +
+      row("Jumlah benar", rA + " / " + n, rB + " / " + n) + row("Benar di soal mudah / sedang / sulit", lvl(xA), lvl(xB)) +
+      (em === "2PL" ? row("Jumlah benar berbobot Σ a·x", f(wsum(xA), 2), f(wsum(xB), 2)) : "") +
+      (em === "3PL" ? row("Rerata bobot jawaban benar pada estimasi θ", f(meanW(xA, wA), 2), f(meanW(xB, wB), 2)) : "") +
+      row("Guttman error", gA, gB) + row("Estimasi θ (" + cfg.method + ")", thTxt(eA), thTxt(eB)) +
+      row(eap ? "SE (posterior SD)" : "SE (1/√information)", isFinite(eA.se) ? f(eA.se, 3) : "–", isFinite(eB.se) ? f(eB.se, 3) : "–") +
+      row("Skor skala", scTxt(eA), scTxt(eB)) + "</tbody></table>" +
+      '<div class="small-note">Guttman error = banyaknya pasangan soal ketika soal yang lebih mudah dijawab salah tetapi soal yang lebih sulit dijawab benar.</div></div>');
+    var head, body, formula;
+    if (rA === rB) head = eA.boundary || eB.boundary ? "Jumlah benar sama (" + rA + "), tetapi MLE salah satu pola tidak berhingga" :
+      Math.abs(diff) < 0.05 ? "Jumlah benar sama (" + rA + "), skor sama" : "Jumlah benar sama (" + rA + "), skor berbeda " + f(Math.abs(diff), 1) + " poin";
+    else head = "A menjawab benar " + rA + " soal, B menjawab benar " + rB + " soal";
+    if (em === "Rasch") {
+      body = "Pada Rasch, persamaan skornya hanya memuat jumlah benar. Soal mana yang dijawab benar tidak ikut dihitung, sehingga dua pola dengan jumlah benar yang sama selalu mendapat skor yang sama.";
+      formula = "Σ xᵢ = Σ Pᵢ(θ)";
+    } else if (em === "2PL") {
+      body = (dich3 ? "Dengan c = 0, model 3PL identik dengan 2PL. " : "") + "Pada 2PL, pola jawaban masuk ke perhitungan lewat jumlah benar berbobot Σ a·x (A = " + f(wsum(xA), 2) + ", B = " + f(wsum(xB), 2) + "). Bobotnya adalah discrimination, bukan difficulty: soal sulit hanya berbobot besar bila a-nya kebetulan besar.";
+      formula = "Σ aᵢ xᵢ = Σ aᵢ Pᵢ(θ)";
+    } else {
+      body = "Pada 3PL, bobot satu jawaban benar bergantung pada θ. Jawaban benar pada soal yang jauh di atas kemampuan peserta mudah dijelaskan sebagai tebakan, sehingga bobotnya kecil. Pola dengan banyak Guttman error (A: " + gA + ", B: " + gB + ") cenderung dibaca sebagai kemampuan lebih rendah yang beruntung menebak.";
+      formula = "Σ wᵢ(θ) xᵢ = Σ wᵢ(θ) Pᵢ(θ),  wᵢ(θ) = aᵢ·Lᵢ(θ)/Pᵢ(θ)";
+    }
+    var bnote = [eA, eB].map(function (e, i) {
+      if (!e.boundary) return "";
+      return " MLE untuk pola " + (i ? "B" : "A") + " tidak berhingga: likelihood terus naik ke arah θ " + (e.boundary < 0 ? "rendah" : "tinggi") + ", sehingga estimasi θ dilaporkan di batas " + (e.boundary < 0 ? "−4" : "4") + "." +
+        (e.boundary < 0 && (i ? rB : rA) > 0 ? " Pada 3PL ini bisa terjadi untuk pola yang tidak konsisten. EAP tidak memiliki masalah ini karena prior menahan estimasinya." : "");
+    }).join("");
+    html("skor_cmp_note", note(head, body + bnote + (eap ? " Pada EAP, persamaan di bawah ditambah tarikan prior ke arah 0, tetapi logika bobotnya sama." : ""), "Persamaan skor yang diselesaikan untuk θ (MLE): " + formula));
+    // ----- tab 2: jumlah benar vs skor -----
+    var jit = function (i) { return ((i * 0.6180339887) % 1 - 0.5) * 0.44; };
+    var ly = [{ type: "points", points: sim.raw.map(function (r, i) { return [r + jit(i), simScore[i]]; }), color: "c6", size: 2.4, opacity: 0.32 }];
+    var leg = [{ label: "Peserta simulasi", color: "c6", shape: "circle", line: false }];
+    if (eap) { ly.push({ type: "line", points: sumTab.map(function (r) { return [r.raw, scale(r.theta)]; }), color: "c5", width: 2.2 }); leg.push({ label: "Summed-score EAP (satu skor per jumlah benar)", color: "c5" }); }
+    ly.push({ type: "points", points: [[rA, sA, "Peserta A: " + rA + " benar, skor " + scTxt(eA)]], color: "c1", size: 7.5 });
+    ly.push({ type: "points", points: [[rB, sB, "Peserta B: " + rB + " benar, skor " + scTxt(eB)]], color: "c2", size: 8, shape: "triangle" });
+    leg.push({ label: "Peserta A", color: "c1", shape: "circle", line: false }, { label: "Peserta B", color: "c2", shape: "triangle", line: false });
+    Charts.draw($("skor_scatter"), { title: "Jumlah benar dan skor IRT pada " + cfg.N + " peserta simulasi",
+      subtitle: cfg.model === "Rasch" ? "Pada Rasch setiap jumlah benar menghasilkan tepat satu skor, sehingga titik membentuk tangga. Titik digeser sedikit ke samping agar tidak bertumpuk." :
+        "Sebaran vertikal pada jumlah benar yang sama adalah efek pola jawaban. Titik digeser sedikit ke samping agar tidak bertumpuk.",
+      height: 430, filename: "skoring_jumlah_benar_vs_skor", xLabel: "Jumlah benar", yLabel: "Skor skala", x: { domain: [-0.6, n + 0.6], nice: false, integer: true }, legend: leg, layers: ly });
+    var rangeRows = Object.keys(byRaw).map(Number).sort(function (a, b) { return a - b; }).map(function (r) {
+      var v = byRaw[r], qq = E.quantile7(v, [0.5])[0], lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
+      return { raw: r, n: v.length, min: lo, med: qq, max: hi, range: hi - lo, ss: scale(sumTab[r].theta) };
+    });
+    var rcols = [{ key: "raw", label: "Jumlah benar" }, { key: "n", label: "n" }, { key: "min", label: "Minimum", num: true, digits: 1 }, { key: "med", label: "Median", num: true, digits: 1 },
+      { key: "max", label: "Maksimum", num: true, digits: 1 }, { key: "range", label: "Rentang", num: true, digits: 1 }];
+    if (eap) rcols.push({ key: "ss", label: "Summed-score EAP", num: true, digits: 1 });
+    Tables.render($("skor_range"), { title: "Rentang skor untuk tiap jumlah benar (baris kuning: jumlah benar A atau B)", rows: rangeRows, columns: rcols, filename: "skoring_rentang_per_jumlah_benar", pageSize: 45,
+      rowClass: function (r) { return r.raw === rA || r.raw === rB ? "hl" : ""; } });
+    setDl("skor_dl", [dlButton("Data peserta simulasi (CSV)", function () {
+      var rows = sim.raw.map(function (r, i) {
+        var o = { id: i + 1, theta_true: sim.theta[i], jumlah_benar: r, theta_hat: sim.est[i], se: sim.se[i], skor: simScore[i] };
+        items.forEach(function (_, j) { o["S" + (j < 9 ? "0" : "") + (j + 1)] = sim.X[j][i]; });
+        return o;
+      });
+      downloadCSV(rows, Object.keys(rows[0]).map(function (kk) { return { key: kk }; }), "skoring_peserta_simulasi.csv");
+    })]);
+    // ----- tab 3: bobot -----
+    var tipW = function (w, who) { return items.map(function (it, j) { return [it.b, w[j], "Soal " + (j + 1) + " (" + who + "): b = " + f(it.b, 2) + ", a = " + f(it.a, 2) + ", bobot = " + f(w[j], 3)]; }); };
+    Charts.draw($("skor_weight"), { title: "Bobot satu jawaban benar menurut tingkat kesulitan soal",
+      subtitle: "Dihitung pada estimasi θ masing-masing peserta. Bobot adalah koefisien jawaban benar pada persamaan skor: aᵢ·Lᵢ(θ)/Pᵢ(θ).",
+      height: 380, filename: "skoring_bobot_vs_b", xLabel: "Difficulty (b), makin ke kanan makin sulit", yLabel: "Bobot jawaban benar", y: { zero: true },
+      legend: [{ label: "Pada θ peserta A (" + thTxt(eA) + ")", color: "c1", shape: "circle", line: false }, { label: "Pada θ peserta B (" + thTxt(eB) + ")", color: "c2", shape: "triangle", line: false }]
+        .concat(em === "3PL" ? [{ label: "a (bobot bila tidak ada tebakan)", color: "muted", shape: "open", line: false }] : []),
+      layers: (em === "3PL" ? [{ type: "points", points: items.map(function (it, j) { return [it.b, it.a, "Soal " + (j + 1) + ": a = " + f(it.a, 2)]; }), color: "muted", shape: "open", size: 5.5 }] : [])
+        .concat([{ type: "points", points: tipW(wA, "θ A"), color: "c1", size: 5 }, { type: "points", points: tipW(wB, "θ B"), color: "c2", size: 5, shape: "triangle", opacity: 0.85 }]) });
+    var byLvl = function (w) { var s = [0, 0, 0, 0], m = [0, 0, 0, 0]; items.forEach(function (it, j) { var l = skorLevel(it.b); s[l] += w[j]; m[l]++; }); return [1, 2, 3].map(function (l) { return m[l] ? s[l] / m[l] : NaN; }); };
+    var lA = byLvl(wA), lB = byLvl(wB), ra = E.cor(items.map(function (it) { return it.a; }), items.map(function (it) { return it.b; }));
+    var wtxt;
+    if (em === "Rasch") wtxt = note("Rasch: setiap jawaban benar berbobot 1", "Semua titik berada pada bobot 1, pada θ berapa pun. Soal sulit dan soal mudah menyumbang persis sama; yang membedakan hanya jumlah benarnya.");
+    else if (em === "2PL") wtxt = note((dich3 ? "3PL dengan c = 0 sama dengan 2PL: bobot" : "2PL: bobot") + " = discrimination (a), tidak bergantung pada θ", "Titik A dan B berimpit karena bobotnya sama untuk semua peserta. Pada paket ini korelasi antara a dan b adalah " + f(ra, 2) +
+      (Math.abs(ra) < 0.2 ? ", hampir nol: soal sulit tidak otomatis berbobot lebih besar." : ra > 0 ? ", sehingga soal sulit kebetulan cenderung berbobot lebih besar. Ini sifat paket soal, bukan aturan IRT." : ", sehingga soal sulit kebetulan cenderung berbobot lebih kecil. Ini sifat paket soal, bukan aturan IRT."));
+    else wtxt = note("3PL: bobot bergantung pada θ dan turun pada soal yang terlalu sulit",
+      "Rerata bobot soal mudah / sedang / sulit pada θ A: " + [0, 1, 2].map(function (i) { return f(lA[i], 2); }).join(" / ") + "; pada θ B: " + [0, 1, 2].map(function (i) { return f(lB[i], 2); }).join(" / ") +
+      ". Untuk dua soal dengan a yang sama, jawaban benar pada soal yang lebih sulit selalu berbobot lebih kecil, karena sebagian peluang benarnya berasal dari menebak. Makin rendah θ, makin besar porsi tebakan itu.", "Bila c = 0 (2PL), bobot kembali menjadi a untuk semua θ.");
+    html("skor_weight_note", wtxt);
+    var pick = [0, Math.floor((n - 1) / 2), n - 1], gridW = [];
+    for (var g = 0; g <= 160; g++) gridW.push(-4 + g * 0.05);
+    var wl = [{ type: "vline", x: eA.theta, color: "c1", dash: "2 4" }, { type: "vline", x: eB.theta, color: "c2", dash: "2 4" }];
+    var wleg = [];
+    pick.forEach(function (j, kk) {
+      var it = items[j], col = ["c3", "c5", "c4"][kk], dash = [null, "7 4", "2 3"][kk];
+      wl.push({ type: "line", points: gridW.map(function (t) { return [t, E.scoringWeight(t, it)]; }), color: col, dash: dash, width: 2.4 });
+      wleg.push({ label: "Soal " + (j + 1) + " (" + ["termudah", "tengah", "tersulit"][kk] + ", a = " + f(it.a, 2) + ", b = " + f(it.b, 2) + ")", color: col, dash: dash });
+    });
+    Charts.draw($("skor_weight_theta"), { title: "Bobot sebagai fungsi θ untuk tiga soal", subtitle: "Garis vertikal menandai estimasi θ peserta A (biru) dan B (merah).",
+      height: 340, filename: "skoring_bobot_vs_theta", xLabel: "θ", yLabel: "Bobot jawaban benar", x: xAx, y: { zero: true }, legend: wleg, layers: wl });
+    // ----- tab 4: paket soal berbeda -----
+    var items2 = items.map(function (it) { return Object.assign({}, it, { b: it.b + cfg.db }); });
+    var conv2 = E.summedScoreEAP(items2), s1 = sumTab.map(function (r) { return scale(r.theta); }), s2 = conv2.map(function (r) { return scale(r.theta); });
+    var equiv = function (target) {   // jumlah benar (pecahan) di paket 1 dengan skor = target
+      if (target <= s1[0]) return 0; if (target >= s1[n]) return n;
+      for (var r = 0; r < n; r++) if (s1[r + 1] >= target) return r + (target - s1[r]) / (s1[r + 1] - s1[r]);
+      return n;
+    };
+    Charts.draw($("skor_forms"), { title: "Konversi jumlah benar ke skor pada dua paket soal",
+      subtitle: "Summed-score EAP (rekursi Lord–Wingersky): satu skor untuk setiap jumlah benar pada paket tersebut. Model " + cfg.model + ".",
+      height: 400, filename: "skoring_konversi_dua_paket", xLabel: "Jumlah benar", yLabel: "Skor skala", x: { domain: [-0.5, n + 0.5], nice: false, integer: true },
+      legend: [{ label: "Paket 1 (soal di layar)", color: "c1", shape: "circle" }, { label: "Paket 2 (b " + (cfg.db >= 0 ? "+ " : "− ") + f(Math.abs(cfg.db), 1) + ")", color: "c2", dash: "7 4", shape: "triangle" }],
+      layers: [{ type: "line", points: s1.map(function (v, r) { return [r, v]; }), color: "c1", width: 2.2 }, { type: "points", points: s1.map(function (v, r) { return [r, v, "Paket 1, " + r + " benar: " + f(v, 1)]; }), color: "c1", size: 3.6 },
+        { type: "line", points: s2.map(function (v, r) { return [r, v]; }), color: "c2", dash: "7 4", width: 2.2 }, { type: "points", points: s2.map(function (v, r) { return [r, v, "Paket 2, " + r + " benar: " + f(v, 1)]; }), color: "c2", shape: "triangle", size: 4 },
+        { type: "vline", x: rA, color: "muted", dash: "2 4" }] });
+    var eq = equiv(s2[rA]);
+    html("skor_form_note", Math.abs(cfg.db) < 0.05 ? note("Kedua paket identik", "Geser Δb untuk membuat paket 2 lebih sulit atau lebih mudah, lalu bandingkan konversinya.") :
+      note("Dengan " + rA + " benar: skor " + f(s1[rA], 1) + " di paket 1, " + f(s2[rA], 1) + " di paket 2",
+        "Paket 2 " + (cfg.db > 0 ? "lebih sulit" : "lebih mudah") + " sebesar " + f(Math.abs(cfg.db), 1) + " pada skala θ. " + rA + " benar di paket 2 setara dengan sekitar " + f(eq, 1) + " benar di paket 1. " +
+        "Di sinilah tingkat kesulitan diperhitungkan: bukan sebagai bobot per soal, melainkan dalam konversi jumlah benar ke skor untuk setiap paket. Syaratnya, parameter kedua paket sudah berada pada skala θ yang sama (hasil linking atau kalibrasi bersama)."));
+    Tables.render($("skor_form_table"), { title: "Tabel konversi jumlah benar ke skor", filename: "skoring_tabel_konversi", pageSize: 45,
+      rows: s1.map(function (v, r) { return { raw: r, p1: v, p2: s2[r], d: s2[r] - v }; }), rowClass: function (r) { return r.raw === rA ? "hl" : ""; },
+      columns: [{ key: "raw", label: "Jumlah benar" }, { key: "p1", label: "Skor paket 1", num: true, digits: 1 }, { key: "p2", label: "Skor paket 2", num: true, digits: 1 }, { key: "d", label: "Paket 2 − paket 1", num: true, digits: 1 }] });
+    // ----- tab 5: ringkasan soal -----
+    var irows = items.map(function (it, j) {
+      return { no: j + 1, bank: it.bank, a: it.a, b: it.b, c: it.c, lvl: LEVEL[skorLevel(it.b)], p: sim.pvalue[j], A: xA[j] ? "benar" : "salah", B: xB[j] ? "benar" : "salah",
+        PA: E.scoringP(eA.theta, it), PB: E.scoringP(eB.theta, it), wA: wA[j], wB: wB[j] };
+    });
+    var icols = [{ key: "no", label: "No" }, { key: "bank", label: "Bank" }, { key: "a", label: "a", num: true, digits: 2 }, { key: "b", label: "b", num: true, digits: 2 }];
+    if (dich3) icols.push({ key: "c", label: "c", num: true, digits: 2 });
+    icols.push({ key: "lvl", label: "Kategori" }, { key: "p", label: "Proporsi benar", num: true, digits: 3 }, { key: "A", label: "A" }, { key: "B", label: "B" },
+      { key: "PA", label: "P(benar) A", num: true, digits: 3 }, { key: "PB", label: "P(benar) B", num: true, digits: 3 }, { key: "wA", label: "Bobot A", num: true, digits: 3 }, { key: "wB", label: "Bobot B", num: true, digits: 3 });
+    Tables.render($("skor_items"), { title: "Parameter soal, respons A dan B, serta peluang benar dan bobot pada estimasi θ masing-masing", rows: irows, columns: icols, filename: "skoring_ringkasan_soal", pageSize: 40 });
+    // ----- tab 6: interpretasi -----
+    var sameRaw = rA === rB, p1;
+    if (sameRaw) p1 = "Peserta A dan B sama-sama menjawab benar " + rA + " dari " + n + " soal. " + (eA.boundary || eB.boundary ? "A memperoleh skor " + scTxt(eA) + " dan B " + scTxt(eB) + "; selisihnya tidak bisa dihitung karena MLE salah satu pola tidak berhingga." :
+      Math.abs(diff) < 0.05 ? "Skor keduanya sama, yaitu " + scTxt(eA) + "." :
+      "Meski begitu, A memperoleh skor " + scTxt(eA) + " dan B " + scTxt(eB) + ", selisih " + f(Math.abs(diff), 1) + " poin pada skala dengan SD " + cfg.sd + ".");
+    else p1 = "Peserta A menjawab benar " + rA + " soal dan memperoleh skor " + scTxt(eA) + "; peserta B menjawab benar " + rB + " soal dan memperoleh skor " + scTxt(eB) + ".";
+    var p2;
+    if (em === "Rasch") p2 = sameRaw ? "Pada Rasch hasil ini pasti terjadi, karena jumlah benar adalah sufficient statistic untuk θ. Coba klik soal mana pun pada pola B: selama jumlah benarnya tetap, skornya tidak berubah." :
+      "Pada Rasch, skor hanya bergantung pada jumlah benar, sehingga selisih skor A dan B sepenuhnya berasal dari selisih jumlah benar.";
+    else if (em === "2PL") p2 = (dich3 ? "Dengan c = 0, model 3PL identik dengan 2PL. " : "") + "Pada 2PL, pola jawaban masuk ke perhitungan lewat jumlah benar berbobot Σ a·x: A = " + f(wsum(xA), 2) + " dan B = " + f(wsum(xB), 2) +
+      ". Soal yang dijawab benar oleh A rata-rata memiliki a = " + f(meanW(xA, items.map(function (it) { return it.a; })), 2) + ", oleh B = " + f(meanW(xB, items.map(function (it) { return it.a; })), 2) + ". Yang membuat satu jawaban benar bernilai lebih besar adalah discrimination soal, bukan letaknya pada urutan mudah sampai sulit.";
+    else p2 = "Pada 3PL, bobot satu jawaban benar bergantung pada θ peserta. Pola A memiliki " + gA + " Guttman error, pola B " + gB + ". " +
+      (gA !== gB && Math.abs(diff) >= 0.05 && ((gA < gB) === (diff > 0)) ? "Pola yang lebih konsisten (" + (gA < gB ? "A" : "B") + ") mendapat skor lebih tinggi. Pola yang salah di soal mudah tetapi benar di soal sulit lebih masuk akal sebagai peserta berkemampuan lebih rendah yang beruntung menebak daripada sebagai peserta berkemampuan tinggi yang gagal di soal mudah. " : "") +
+      "Pada estimasi θ masing-masing, rerata bobot jawaban benar A adalah " + f(meanW(xA, wA), 2) + " dan B " + f(meanW(xB, wB), 2) + ".";
+    var nonzero = rangeRows.filter(function (r) { return r.n >= 10; }), widest = nonzero.length ? nonzero.reduce(function (m, r) { return r.range > m.range ? r : m; }) : null;
+    var p3 = cfg.model === "Rasch" ? "Pada " + cfg.N + " peserta simulasi, setiap jumlah benar menghasilkan tepat satu skor (tab Jumlah benar vs skor)." :
+      "Pada " + cfg.N + " peserta simulasi, " + grpA.length + " orang menjawab benar " + rA + " soal dan skor mereka berkisar " + f(loA, 1) + " sampai " + f(hiA, 1) + "." +
+      (widest ? (widest.raw === rA ? " Ini rentang terlebar di antara semua jumlah benar yang diikuti sedikitnya 10 peserta." :
+        " Rentang terlebar ada pada " + widest.raw + " benar: " + f(widest.range, 1) + " poin (" + widest.n + " peserta).") : "");
+    var p4 = eap ? "EAP menarik estimasi ke arah rerata populasi (prior N(0, 1)), terutama ketika SE besar. Karena itu peserta dengan semua benar pun mendapat skor terhingga." :
+      "MLE tidak memakai prior. Untuk pola semua benar, semua salah, atau pola 3PL yang sangat tidak konsisten, MLE tidak berhingga dan di sini dipotong pada batas θ = ±4.";
+    var eqTxt = Math.abs(cfg.db) >= 0.05 ? " Pada setelan sekarang (Δb = " + f(cfg.db, 1) + "), " + rA + " benar di paket 2 setara dengan sekitar " + f(eq, 1) + " benar di paket 1." : "";
+    html("skor_interpret", card("Konsep utama", ["Skoring IRT tidak menjumlahkan poin per soal. Parameter setiap soal diestimasi lebih dulu dari respons seluruh peserta. Setelah itu, untuk setiap peserta dicari θ yang paling sesuai dengan seluruh pola jawabannya, lalu estimasi θ diubah ke skala laporan dengan transformasi linear.",
+        { Rasch: "Pada Rasch, jumlah benar adalah sufficient statistic: dua peserta dengan jumlah benar sama pasti mendapat estimasi θ yang sama.", "2PL": "Pada 2PL, estimasi θ ditentukan oleh jumlah benar berbobot discrimination (Σ a·x).",
+          "3PL": "Pada 3PL, tidak ada ringkasan sederhana. Seluruh pola ikut menentukan, dan jawaban benar yang kemungkinan hasil menebak diberi bobot kecil." }[em]]) +
+      card("Membaca hasil saat ini", [p1, p2, p3, p4]) +
+      card("Kaitannya dengan skor UTBK", ["Penjelasan yang sering beredar: soal yang dijawab benar oleh sedikit peserta berbobot lebih besar. Pada IRT standar, gambarannya lebih tepat seperti berikut.",
+        "<strong>Bobot satu jawaban benar</strong> berasal dari discrimination (a), bukan dari tingkat kesulitan. Pada Rasch dan 2PL, soal sulit dan soal mudah dengan a yang sama berbobot persis sama. Pada 3PL, tingkat kesulitan memang ikut berperan, tetapi arahnya berlawanan dengan anggapan populer: untuk a yang sama, jawaban benar pada soal yang lebih sulit berbobot lebih kecil karena lebih mungkin hasil menebak. Lihat tab Bobot jawaban.",
+        "<strong>Tingkat kesulitan bekerja di tingkat paket.</strong> Dengan jumlah benar yang sama, paket yang lebih sulit menghasilkan skor lebih tinggi. Selama parameter semua paket berada pada skala yang sama, cara ini membuat skor dari paket soal yang berbeda dapat dibandingkan." + eqTxt,
+        "<strong>Tidak ada pengurangan untuk jawaban salah.</strong> Mengubah satu jawaban dari salah menjadi benar tidak pernah menurunkan estimasi θ pada model ini, sehingga menjawab semua soal tidak pernah merugikan.",
+        "<strong>Skor tidak bisa dihitung sendiri dari jumlah benar</strong>, karena bergantung pada parameter soal yang diestimasi dari respons seluruh peserta dan pada pola jawaban.",
+        "Model, parameter soal, metode estimasi, dan transformasi skala UTBK tidak dipublikasikan secara rinci. Modul ini menjelaskan mekanismenya, bukan menghitung ulang skor resmi."]) +
+      insight("Coba ini:", "mulai dengan 3PL: A benar di 10 soal termudah, B di 10 soal tersulit. Lalu ganti model ke Rasch dan lihat selisihnya hilang. Pilih 2PL dan pindahkan beberapa jawaban benar B ke soal ber-a tinggi (lihat tab Ringkasan soal). Terakhir buka tab Paket soal berbeda dan geser Δb."));
+    syntaxPanel("skor_syntax", skorCode(cfg, xA, xB, n), "irt_scoring_lab.R");
+  }
+  function skorCode(cfg, xA, xB, n) {
+    var vec = function (x) { var parts = []; for (var i = 0; i < x.length; i += 20) parts.push(x.slice(i, i + 20).join(", ")); return "c(" + parts.join(",\n        ") + ")"; };
+    var est = cfg.method === "EAP" ? "eap" : "mle", db = f(cfg.db, 1);
+    return "# Psychometrics Learning Lab: IRT Scoring Lab\n# Model " + cfg.model + ", estimasi " + cfg.method + ", skor = " + cfg.mean + " + " + cfg.sd + " * theta\n# Hanya base R. Seed dan urutan bilangan acak sama dengan simulasi di layar.\n\n" +
+      "set.seed(" + cfg.seed + ")\nn <- " + n + "; model <- \"" + cfg.model + "\"; guess <- " + f(cfg.c, 2) + "\n" +
+      "p3 <- function(theta, a, b, c) c + (1 - c) * plogis(a * (theta - b))\nscale_score <- function(theta) " + cfg.mean + " + " + cfg.sd + " * theta\n\n" +
+      "# --- bank 40 soal; tes memakai n soal pertama, diurutkan dari termudah ---\n" +
+      "a_bank <- round(runif(40, 0.5, 2), 2)\nb_bank <- pmin(pmax(round(rnorm(40), 2), -2.5), 2.5)\nidx    <- order(b_bank[1:n])\n" +
+      "items  <- data.frame(bank = idx,\n                     a = if (model == \"Rasch\") 1 else a_bank[idx],\n                     b = b_bank[idx],\n                     c = if (model == \"3PL\") guess else 0)\nitems\n\n" +
+      "# --- pola jawaban (1 = benar), urutannya sama dengan baris items ---\nxA <- " + vec(xA) + "\nxB <- " + vec(xB) + "\n\n" +
+      "# --- EAP: prior N(0, 1) pada 161 titik kuadratur di [-4, 4] ---\n" +
+      "q     <- seq(-4, 4, length.out = 161)\nprior <- dnorm(q)\nPq    <- sapply(seq_len(n), function(j) p3(q, items$a[j], items$b[j], items$c[j]))\n" +
+      "eap <- function(x) {\n  ll <- as.vector(log(Pq) %*% x + log(1 - Pq) %*% (1 - x))\n  w  <- exp(ll - max(ll)) * prior\n  m  <- sum(q * w) / sum(w)\n  c(theta = m, se = sqrt(sum((q - m)^2 * w) / sum(w)))\n}\n\n" +
+      "# --- MLE: grid 0.01, lalu optimize. Maksimum di tepi berarti theta tak berhingga ---\n" +
+      "grid <- seq(-4, 4, by = 0.01)\nPg   <- sapply(seq_len(n), function(j) p3(grid, items$a[j], items$b[j], items$c[j]))\n" +
+      "mle <- function(x) {\n  ll <- as.vector(log(Pg) %*% x + log(1 - Pg) %*% (1 - x))\n  k  <- which.max(ll)\n  if (k == 1 || k == length(grid)) return(c(theta = grid[k], se = NA))\n" +
+      "  f  <- function(t) { P <- p3(t, items$a, items$b, items$c); sum(x * log(P) + (1 - x) * log(1 - P)) }\n" +
+      "  th <- optimize(f, grid[k] + c(-0.01, 0.01), maximum = TRUE, tol = 1e-10)$maximum\n" +
+      "  L  <- plogis(items$a * (th - items$b)); P <- p3(th, items$a, items$b, items$c)\n" +
+      "  c(theta = th, se = 1 / sqrt(sum((items$a * (1 - items$c) * L * (1 - L))^2 / (P * (1 - P)))))\n}\n\n" +
+      "res <- rbind(A = " + est + "(xA), B = " + est + "(xB))\n" +
+      "data.frame(benar = c(sum(xA), sum(xB)), theta = round(res[, 1], 3), se = round(res[, 2], 3),\n           skor = round(scale_score(res[, 1]), 1), row.names = c(\"A\", \"B\"))\n\n" +
+      "# --- bobot satu jawaban benar pada persamaan skor: a * L(theta) / P(theta) ---\n" +
+      "bobot <- function(t) { L <- plogis(items$a * (t - items$b)); items$a * L / p3(t, items$a, items$b, items$c) }\n" +
+      "round(data.frame(items[, c(\"a\", \"b\")], A = xA, B = xB,\n                 bobot_A = bobot(res[\"A\", 1]), bobot_B = bobot(res[\"B\", 1])), 3)\n\n" +
+      "# --- " + cfg.N + " peserta simulasi (melanjutkan aliran acak setelah bank soal) ---\n" +
+      "N     <- " + cfg.N + "\ntheta <- rnorm(N)\nP     <- sapply(seq_len(n), function(j) p3(theta, items$a[j], items$b[j], items$c[j]))\n" +
+      "X     <- sapply(seq_len(n), function(j) rbinom(N, 1, P[, j]))\nraw   <- rowSums(X)\nest   <- t(apply(X, 1, " + est + "))\nskor  <- scale_score(est[, \"theta\"])\n" +
+      "round(colMeans(X), 3)   # proporsi benar tiap soal\n\n" +
+      "# rentang skor untuk tiap jumlah benar\nt(sapply(split(skor, raw), function(s)\n  round(c(n = length(s), min = min(s), median = median(s), max = max(s), rentang = max(s) - min(s)), 1)))\n" +
+      "plot(raw + runif(N, -.22, .22), skor, pch = 16, col = rgb(0, 0, 0, .25),\n     xlab = \"Jumlah benar\", ylab = \"Skor\")\n\n" +
+      "# --- konversi jumlah benar -> skor untuk dua paket (summed-score EAP, Lord-Wingersky) ---\n" +
+      "lw <- function(Pq) {\n  L <- matrix(1, nrow(Pq), 1)\n  for (j in seq_len(ncol(Pq))) L <- cbind(L * (1 - Pq[, j]), 0) + cbind(0, L * Pq[, j])\n  L   # kolom r + 1 = P(jumlah benar = r | q)\n}\n" +
+      "sum_eap <- function(it) {\n  Pq <- sapply(seq_len(nrow(it)), function(j) p3(q, it$a[j], it$b[j], it$c[j]))\n  apply(lw(Pq), 2, function(l) { w <- l * prior; sum(q * w) / sum(w) })\n}\n" +
+      "items2 <- transform(items, b = b + " + db + ")   # paket 2: semua soal digeser " + db + "\n" +
+      "data.frame(benar = 0:n, paket1 = round(scale_score(sum_eap(items)), 1),\n           paket2 = round(scale_score(sum_eap(items2)), 1))\n";
   }
 
   /* ============================================================
@@ -722,7 +1037,7 @@
   }
 
   /* ============================== penjadwal ============================== */
-  var RUNNERS = { irt: runIRT, rel: runRel, fa: runFA, dif: runDIF, val: runVal, sc: runSC }, timers = {};
+  var RUNNERS = { irt: runIRT, skor: runSkor, rel: runRel, fa: runFA, dif: runDIF, val: runVal, sc: runSC }, timers = {};
   function run(p) {
     if (!RUNNERS[p]) return;
     dirty[p] = false;
@@ -738,6 +1053,7 @@
   /* ============================== tautan setelan ============================== */
   var SHARE = {
     irt: ["irt_theta", "irt_model", "irt_n_items", "irt_ncat", "irt_common_steps"],
+    skor: ["skor_model", "skor_n", "skor_c", "skor_seed", "skor_method", "skor_mean", "skor_sd", "skor_N", "skor_db", "skor_k"],
     rel: ["rel_n", "rel_k", "rel_loading", "rel_reverse", "rel_bad", "rel_seed"],
     fa: ["fa_n", "fa_nf", "fa_ipf", "fa_loading", "fa_cross", "fa_fr", "fa_seed"],
     dif: ["dif_theta", "dif_a", "dif_b", "dif_db", "dif_da", "dif_mean", "dif_match", "dif_n", "dif_anchor", "dif_seed"],
@@ -758,6 +1074,7 @@
     if (p === "irt") parts.push("irt_items=" + encodeURIComponent(IRT.items.slice(0, num("irt_n_items")).map(function (it) {
       return [it.a, it.b, it.c, it.d].join(",") + ":" + String(it.steps).replace(/[;:~]/g, ",");
     }).join("~")));
+    if (p === "skor") { var nn = num("skor_n"); parts.push("skor_pa=" + skorPatCode("A", nn), "skor_pb=" + skorPatCode("B", nn)); }
     var url = location.origin + location.pathname + "?" + parts.join("&");
     try { history.replaceState(null, "", "?" + parts.join("&")); } catch (e) { /* abaikan */ }
     copyText(url, function (ok) { toast(ok ? "Tautan setelan disalin ke clipboard." : "Penyalinan otomatis tidak diizinkan. Salin dari bilah alamat browser.", ok ? "success" : "warning", 6000); });
@@ -781,6 +1098,7 @@
       });
       n++;
     }
+    if (p === "skor") { if (q.skor_pa && skorSetPat("A", q.skor_pa)) n++; if (q.skor_pb && skorSetPat("B", q.skor_pb)) n++; }
     if (n) toast("Setelan dipulihkan dari tautan (" + n + " parameter).", "success", 6000);
     return p;
   }
@@ -807,7 +1125,7 @@
       var t = ev.target; if (!t.id) return;
       if (t.type === "range") updateSlider(t);
       var mod = t.id.split("_")[0];
-      if (t.id === "irt_theta" || t.id === "dif_theta") schedule(mod, 0);
+      if (t.id === "irt_theta" || t.id === "dif_theta" || t.id === "skor_k") schedule(mod, 0);
     });
     document.addEventListener("change", function (ev) {
       var t = ev.target, id = t.id || (t.name || ""), mod = id.split("_")[0];
@@ -834,6 +1152,7 @@
     window.addEventListener("resize", sidebarFade);
     document.addEventListener("toggle", function () { setTimeout(sidebarFade, 20); }, true);
     irtInitItems();
+    skorBuildEditor();
     var fromLink = restore();
     irtCondUI(); irtRenderEditor();
     PAGES.forEach(function (p) { if (RUNNERS[p]) dirty[p] = true; });

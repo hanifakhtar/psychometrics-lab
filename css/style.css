@@ -258,3 +258,33 @@ pre.code .k { color:#8ec5ff; }
 .toast.success { border-left-color:var(--ok); } .toast.warning { border-left-color:var(--warn); } .toast.error { border-left-color:var(--bad); }
 .footer { max-width:1600px; margin:24px auto 0; padding:22px 18px 30px; color:var(--muted); font-size:13px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; border-top:1px solid var(--line); }
 .footer a { color:var(--muted); }
+
+/* ---------------- IRT Scoring Lab: editor pola jawaban ---------------- */
+.pat-card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px 10px; box-shadow:var(--shadow-sm); margin-bottom:16px; }
+.pat-top { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap; margin-bottom:6px; }
+.pat-top h4 { margin:0 0 2px; font-size:15.5px; }
+.pat-top .small-note { max-width:620px; }
+.pat-k { min-width:220px; flex:0 1 280px; margin:0; }
+.pat-row { display:flex; align-items:flex-start; gap:12px; padding:10px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+.pat-label { width:104px; flex-shrink:0; line-height:1.25; padding-top:5px; }
+.pat-label strong { display:flex; align-items:center; gap:7px; font-size:14px; }
+.pat-label strong i { width:10px; height:10px; border-radius:50%; display:inline-block; }
+.pat-label span { font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.chips { display:flex; flex-wrap:wrap; gap:4px; flex:1; min-width:0; }
+.chip { position:relative; width:31px; height:31px; padding:0 0 3px; border-radius:8px; border:1.5px solid var(--line-2); background:var(--surface);
+  color:var(--muted); font:700 11.5px var(--mono); cursor:pointer; transition:background .12s, border-color .12s, color .12s; }
+.chip:hover { border-color:var(--ink-2); color:var(--ink); }
+.chip::after { content:""; position:absolute; left:6px; right:6px; bottom:3px; height:3px; border-radius:2px; background:var(--dc); opacity:.9; }
+.chip.d1 { --dc:var(--ok); } .chip.d2 { --dc:var(--warn); } .chip.d3 { --dc:var(--bad); }
+.pat-row[data-p="A"] .chip.on { background:var(--c1); border-color:var(--c1); color:var(--surface); }
+.pat-row[data-p="B"] .chip.on { background:var(--c2); border-color:var(--c2); color:var(--surface); }
+.chip.on::after { background:var(--surface); opacity:.75; }
+.pat-actions { display:flex; gap:6px; flex-wrap:wrap; }
+.pat-legend { display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:12px; color:var(--muted); padding-top:8px; border-top:1px solid var(--line); }
+.pat-legend b { display:inline-block; width:16px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px; }
+.mini-table td.num, .mini-table th.num { text-align:right; font-variant-numeric:tabular-nums; }
+.mini-table .ca { color:var(--c1); font-weight:750; } .mini-table .cb { color:var(--c2); font-weight:750; }
+@media (max-width: 640px) { .pat-label { width:100%; display:flex; justify-content:space-between; align-items:baseline; } .chip { width:29px; height:29px; } }
+.pat-body { flex:1; min-width:0; display:flex; flex-direction:column; gap:7px; }
+.pat-actions span { font-size:12px; color:var(--muted); align-self:center; margin-right:2px; }
+.field .seg label { justify-content:flex-start; }
