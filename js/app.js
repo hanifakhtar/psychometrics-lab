@@ -410,7 +410,7 @@
           '<button class="btn btn-sm" type="button" data-pat="' + p + ':hard" title="Benar pada k soal tersulit">tersulit</button>' +
           '<button class="btn btn-sm" type="button" data-pat="' + p + ':rand" title="Benar pada k soal yang dipilih acak">acak</button></div></div></div>';
       }).join("") +
-      '<div class="pat-legend"><span>Garis di bawah nomor:</span><span><b style="background:var(--ok)"></b>mudah (b &lt; −0.5)</span><span><b style="background:var(--warn)"></b>sedang</span><span><b style="background:var(--bad)"></b>sulit (b &gt; 0.5)</span></div>';
+      '<div class="pat-legend"><span>Garis di bawah nomor:</span><span><b style="background:var(--dif-1)"></b>mudah (b &lt; −0.5)</span><span><b style="background:var(--dif-2)"></b>sedang</span><span><b style="background:var(--dif-3)"></b>sulit (b &gt; 0.5)</span></div>';
     box.addEventListener("click", function (ev) {
       var chip = ev.target.closest(".chip"), act = ev.target.closest("[data-pat]"), st;
       if (chip) {
